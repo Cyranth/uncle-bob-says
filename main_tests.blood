@@ -1,0 +1,15 @@
+namespace uncle_bob_says
+
+test "banner identifies the tool" {
+    assert banner().starts_with("Uncle Bob Says ")
+}
+
+test "banner reports a version" {
+    assert banner().contains("v0.")
+}
+
+test "banner is one line" {
+    let line = banner()
+    assert line.ends_with("\n")
+    assert line.split("\n").len() == 2
+}

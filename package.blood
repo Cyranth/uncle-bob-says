@@ -1,0 +1,5 @@
+Package {
+    name: "uncle_bob_says"
+    version: "0.1.0"
+    entry: "uncle_bob_says.main"
+}

@@ -1,0 +1,9 @@
+namespace uncle_bob_says
+
+pub fn banner() -> str {
+    "Uncle Bob Says v0.1.0\n"
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out(banner())?
+}
