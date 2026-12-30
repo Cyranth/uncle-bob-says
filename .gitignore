@@ -167,4 +167,5 @@ vite.config.ts.timestamp-*
 *.obj
 *.k2
 *.k2-*
+# compiled binary produced by blood build/run
 /uncle_bob_says
