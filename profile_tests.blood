@@ -21,6 +21,19 @@ test "profile_for_path finds javascript and typescript" {
     }
 }
 
+test "profile_for_path finds jsx and tsx" {
+    let jsx = profile_for_path("Button.jsx")
+    let tsx = profile_for_path("Button.tsx")
+    match jsx {
+        .Some(profile) => { assert profile.name == "JavaScript" }
+        .None => { assert false }
+    }
+    match tsx {
+        .Some(profile) => { assert profile.name == "TypeScript" }
+        .None => { assert false }
+    }
+}
+
 test "profile_for_path ignores unknown extension" {
     let p = profile_for_path("README.md")
     match p {
@@ -40,7 +53,36 @@ test "is_skipped_dir skips generated and vcs directories" {
     assert is_skipped_dir("src") == false
 }
 
-test "is_test_fixture excludes only blood test suites" {
+test "is_skipped_dir skips test directories" {
+    assert is_skipped_dir("__tests__") == true
+}
+
+test "is_test_fixture excludes blood test suites" {
     assert is_test_fixture("checks_tests.blood") == true
     assert is_test_fixture("src/main.blood") == false
+}
+
+test "is_test_fixture excludes js and ts test files" {
+    assert is_test_fixture("app.test.js") == true
+    assert is_test_fixture("app.test.jsx") == true
+    assert is_test_fixture("app.test.ts") == true
+    assert is_test_fixture("app.test.tsx") == true
+    assert is_test_fixture("app.spec.js") == true
+    assert is_test_fixture("app.spec.jsx") == true
+    assert is_test_fixture("app.spec.ts") == true
+    assert is_test_fixture("app.spec.tsx") == true
+    assert is_test_fixture("src/app.test.ts") == true
+}
+
+test "is_test_fixture excludes paths inside __tests__ directories" {
+    assert is_test_fixture("src/__tests__/App.js") == true
+    assert is_test_fixture("src/__tests__/App.tsx") == true
+    assert is_test_fixture("__tests__") == false
+}
+
+test "is_test_fixture keeps production js ts files" {
+    assert is_test_fixture("src/app.js") == false
+    assert is_test_fixture("src/app.ts") == false
+    assert is_test_fixture("src/Button.jsx") == false
+    assert is_test_fixture("src/Button.tsx") == false
 }

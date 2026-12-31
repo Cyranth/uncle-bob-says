@@ -5,12 +5,26 @@ test "scan_path walks subdirectories and skips ignored folders" {
         std.sys.Fs.make_dir_all("/proj/src")?
         std.sys.Fs.make_dir_all("/proj/.git")?
         std.sys.Fs.make_dir_all("/proj/node_modules")?
+        std.sys.Fs.make_dir_all("/proj/src/__tests__")?
         std.sys.write_text("/proj/src/ok.blood", "fn ok() {\n  let x = 1\n}\n")?
         std.sys.write_text("/proj/src/flag.blood", "fn bad(a: bool) {\n  a\n}\n")?
         std.sys.write_text("/proj/src/many.js", "function many(a, b, c, d) { return a; }\n")?
         std.sys.write_text("/proj/src/checks_tests.blood", "fn bad(a: bool) {\n  a\n}\n")?
+        std.sys.write_text("/proj/src/app.test.ts", "function many(a, b, c, d) { return a; }\n")?
+        std.sys.write_text("/proj/src/widget.spec.jsx", "function many(a, b, c, d) { return a; }\n")?
+        std.sys.write_text("/proj/src/__tests__/App.tsx", "function many(a, b, c, d) { return a; }\n")?
         std.sys.write_text("/proj/.git/hooks.blood", "fn bad(a: bool) {\n  a\n}\n")?
         std.sys.write_text("/proj/node_modules/dep.js", "function many(a, b, c, d) { return a; }\n")?
+        let vs = scan_path("/proj")?
+        assert vs.len() == 2
+    }
+}
+
+test "scan_path scans jsx and tsx source files" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj/src")?
+        std.sys.write_text("/proj/src/Button.jsx", "function many(a, b, c, d) { return a; }\n")?
+        std.sys.write_text("/proj/src/Widget.tsx", "function many(a: number, b: number, c: number, d: number) { return a; }\n")?
         let vs = scan_path("/proj")?
         assert vs.len() == 2
     }

@@ -44,3 +44,14 @@ test "check_source flags ts boolean flag" {
     let vs = check_source("bad.ts", flag_ts(), typescript_profile())
     assert has_message(vs, "boolean flag")
 }
+
+test "check_source flags oversized tsx function" {
+    let vs = check_source("bad.tsx", long_js(), typescript_profile())
+    assert has_message(vs, "tooLong")
+}
+
+test "check_source flags jsx too many arguments" {
+    let js = "function many(a, b, c, d) {\n  return a;\n}\n"
+    let vs = check_source("bad.jsx", js, javascript_profile())
+    assert has_message(vs, "4 parameters")
+}

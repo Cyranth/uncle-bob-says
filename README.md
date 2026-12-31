@@ -2,9 +2,9 @@
 
 Uncle Bob Says watches your code for DRY, SOLID, and Clean Code habits. It is a
 language-agnostic code-quality monitor written in Blood: it scans Blood,
-JavaScript, and TypeScript with text/token heuristics and declarative
-per-language profiles, flags suspects, and returns an exit code for CI. Findings
-are suspects; a human makes the final semantic call.
+JavaScript, and TypeScript (including `.jsx` and `.tsx`) with text/token
+heuristics and declarative per-language profiles, flags suspects, and returns an
+exit code for CI. Findings are suspects; a human makes the final semantic call.
 
 ## Status: scanner core and first four checks
 
@@ -49,10 +49,13 @@ path/to/file.blood:12 [warning] Clean Code: function 'many' takes 5 parameters (
 ```
 
 Exit status is `0` when no violations are found and `1` when any violation is
-found, so it can gate CI. The scan recurses through `.blood`, `.js`, and `.ts`
-files, skipping `.git`, `node_modules`, and `.blood` directories. Blood test
-suites (`*_tests.blood`) are excluded because they intentionally contain bad
-fixtures used to exercise the checks.
+found, so it can gate CI. The scan recurses through `.blood`, `.js`, `.jsx`,
+`.ts`, and `.tsx` files, skipping `.git`, `node_modules`, `.blood`, and
+`__tests__` directories. Test files are excluded because they intentionally
+contain bad fixtures or framework-owned tests: Blood `*_tests.blood`; JS/TS
+`.test.*` and `.spec.*` (`.js`, `.jsx`, `.ts`, `.tsx`); and files inside
+`__tests__` directories. Scanning test files with looser thresholds is a later
+decision (see `docs/spec.md` open questions).
 
 ## Implemented checks
 

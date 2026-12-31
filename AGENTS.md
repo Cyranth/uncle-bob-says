@@ -66,6 +66,10 @@ Follow the same rules the tool will eventually check for:
 - Open a pull request targeting `main`. Joan is project manager; **Scott
   (@Cyranth, see `.github/CODEOWNERS`) reviews and approves merges.**
 - Do not merge, push, or switch branches without an explicit request.
+- Post review feedback as a comment on the PR (attributed, dated) before a fix
+  is dispatched. Every change traces to a ticket or a recorded review comment.
+  Commit message bodies state the why, not just the what. Chat discussion
+  leaves no trace in history.
 
 ## Verify before handing off
 

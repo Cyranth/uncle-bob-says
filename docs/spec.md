@@ -13,11 +13,13 @@ final call.
 
 ## Scope
 
-- **Input languages:** Blood, JavaScript, TypeScript.
+- **Input languages:** Blood, JavaScript, TypeScript (including `.jsx` and
+  `.tsx`).
 - **Analysis method:** text/token heuristics (no full type checker or semantic
   model), organized as a language-agnostic core plus per-language profiles.
-  Profiles describe comment syntax, function-declaration patterns, and boolean
-  type tokens for each language; they are declarative data in `profile.blood`.
+  Profiles describe comment syntax, function-declaration patterns, boolean type
+  tokens, file extensions, and test-file patterns for each language; they are
+  declarative data in `profile.blood`.
 - **Invocation:** scan files/directories and (later) compare commits for a score
   trend.
 
@@ -49,9 +51,12 @@ arguments are always violations. A configuration file to override defaults is
 deferred to **issue #10**. The codebase is expected to pass its own checks
 without weakening these thresholds.
 
-Blood test suites (`*_tests.blood`) are excluded from scans: they hold
-deliberately bad fixtures used to verify that checks fire. Generated/vendored
-directories (`.git`, `node_modules`, `.blood`) are also skipped.
+Test files are excluded from scans: they hold deliberately bad fixtures or
+framework-owned tests, so scanning them would report intentional data as
+findings. Blood: `*_tests.blood`. JS/TS: `.test.js`, `.test.jsx`, `.test.ts`,
+`.test.tsx`, `.spec.js`, `.spec.jsx`, `.spec.ts`, `.spec.tsx`, and files inside
+`__tests__` directories. Generated/vendored directories (`.git`, `node_modules`,
+`.blood`) are also skipped.
 
 ## Output
 
@@ -87,3 +92,5 @@ directories (`.git`, `node_modules`, `.blood`) are also skipped.
    as a corresponding unit test or useful documentation (not a name
    restatement), and minimum token-window
    length for duplication.
+5. Whether test files should be scanned with looser thresholds instead of being
+   excluded entirely (and which checks would apply).
