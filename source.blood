@@ -1,0 +1,61 @@
+namespace uncle_bob_says
+
+pub fn is_line_comment(trimmed: str, line_comment: str) -> bool {
+    if line_comment.len() == 0 { return false }
+    trimmed.starts_with(line_comment)
+}
+
+pub fn is_code_line(trimmed: str, line_comment: str) -> bool {
+    if trimmed.len() == 0 { return false }
+    is_line_comment(trimmed, line_comment) == false
+}
+
+pub fn count_code_lines(text: str, line_comment: str) -> u64 {
+    let lines = text.lines()
+    let count: u64 = 0
+    for i in 0..lines.len() {
+        if is_code_line(trim_line(lines[i]), line_comment) {
+            count = count + 1
+        }
+    }
+    count
+}
+
+pub fn is_function_start(trimmed: str, profile: LanguageProfile) -> bool {
+    let starters = profile.function_starters
+    for i in 0..starters.len() {
+        if trimmed.starts_with(starters[i]) {
+            return true
+        }
+    }
+    false
+}
+
+pub fn brace_delta(line: str) -> i64 {
+    byte_delta(line, 123, 125)
+}
+
+pub fn paren_delta(line: str) -> i64 {
+    byte_delta(line, 40, 41)
+}
+
+pub fn byte_delta(line: str, open: u8, close: u8) -> i64 {
+    let delta: i64 = 0
+    let n = line.len()
+    loop (idx: u64 = 0) {
+        if idx >= n { break delta }
+        delta = delta + depth_delta(line.byte(idx), open, close)
+        continue(idx + 1)
+    }
+}
+
+/// Clamps to 0 before converting because Blood's .to_u64() wraps negative numbers to huge values, which would falsely spike reported nesting depth.
+pub fn to_depth_u64(depth: i64) -> u64 {
+    if depth <= 0 { return 0 }
+    depth.to_u64()
+}
+
+pub fn entered_depth(depth: i64, opens: u64) -> u64 {
+    let entered: i64 = depth + opens.to_i64()
+    to_depth_u64(entered)
+}

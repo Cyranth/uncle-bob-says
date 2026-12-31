@@ -1,0 +1,45 @@
+namespace uncle_bob_says
+
+fn function_with_body_lines(count: u64) -> str {
+    let text = "fn sample() {\n"
+    for i in 0..count {
+        text.push("  let x = 1\n")
+    }
+    text.push("}\n")
+    text
+}
+
+fn deep_blood_fixture() -> str {
+    "fn deep() {\n  if true {\n    if true {\n      if true {\n        if true {\n          let x = 1\n        }\n      }\n    }\n  }\n}\n"
+}
+
+fn shallow_blood_fixture() -> str {
+    "fn shallow() {\n  if true {\n    if true {\n      let x = 1\n    }\n  }\n}\n"
+}
+
+test "oversized function is flagged with SRP and Clean Code" {
+    let vs = check_source("long.blood", function_with_body_lines(20), blood_profile())
+    assert vs.len() == 1
+    assert vs[0].line == 1
+    assert vs[0].principle == "SRP/Clean Code"
+    assert has_message(vs, "sample")
+    assert has_message(vs, "22 lines")
+}
+
+test "function at the line limit is quiet" {
+    let vs = check_source("limit.blood", function_with_body_lines(18), blood_profile())
+    assert vs.len() == 0
+}
+
+test "deep nesting is flagged with Clean Code" {
+    let vs = check_source("nested.blood", deep_blood_fixture(), blood_profile())
+    assert vs.len() == 1
+    assert vs[0].line == 1
+    assert vs[0].principle == "Clean Code"
+    assert has_message(vs, "nesting depth")
+}
+
+test "nesting at the depth limit is quiet" {
+    let vs = check_source("limit.blood", shallow_blood_fixture(), blood_profile())
+    assert vs.len() == 0
+}

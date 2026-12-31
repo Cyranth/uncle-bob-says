@@ -1,0 +1,40 @@
+namespace uncle_bob_says
+
+/// A suspect for human review, not a proven defect: checks match text patterns without a type checker, so a human makes the final call.
+pub struct Violation {
+    file: str,
+    line: u64,
+    severity: str,
+    principle: str,
+    message: str,
+}
+
+pub struct Reason {
+    principle: str,
+    message: str,
+}
+
+pub fn make_warning(path: str, line: u64, reason: Reason) -> Violation {
+    Violation {
+        file: path.clone(),
+        line: line,
+        severity: "warning",
+        principle: reason.principle.clone(),
+        message: reason.message.clone(),
+    }
+}
+
+pub fn format_violation(v: Violation) -> str {
+    let line = std.text.show<u64>(v.line)
+    let out = ""
+    out.push(v.file)
+    out.push(":")
+    out.push(line)
+    out.push(" [")
+    out.push(v.severity)
+    out.push("] ")
+    out.push(v.principle)
+    out.push(": ")
+    out.push(v.message)
+    out
+}

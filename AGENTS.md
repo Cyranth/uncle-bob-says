@@ -10,8 +10,9 @@ per-language profiles, flag suspects against SOLID, DRY, and Clean Code (Uncle
 Bob), report scores across commits, and return an exit code for CI. The tool
 flags suspects; a human makes the final semantic call.
 
-This repository is in the early scaffold stage: the Blood package builds, tests,
-and prints a one-line banner. No scanning or scoring exists yet.
+The Blood package builds, tests, and scans Blood, JavaScript, and TypeScript
+for the first four Clean Code / SOLID checks. Score trends and the remaining
+checks in `docs/spec.md` are not implemented yet.
 
 ## Code rules (SOLID, DRY, Clean Code)
 
@@ -33,11 +34,16 @@ Follow the same rules the tool will eventually check for:
 - **Meaningful names:** names say intent, not implementation mechanics; no
   cryptic abbreviations, no misleading names, no dead code or commented-out
   code.
-- **Clean comments:** comments explain why, not what; keep any TODOs dated so
-  their age can be judged.
+- **Clean comments:** comments explain why, not what — a constraint, a
+  non-obvious behaviour, or a warning. Do not restate the name, signature, or
+  obvious behaviour of the code below; let meaningful names carry that. Keep
+  any TODOs dated so their age can be judged.
 - **Tested and documented:** every source file has corresponding unit tests,
-  and every piece of public functionality has documentation. The tool will
-  check for both; hold this codebase to it from the start.
+  and public functionality is documented where documentation adds information
+  beyond its name and signature (why, a constraint, non-obvious behaviour, or
+  a warning). Restating the name is not documentation and must not be added to
+  satisfy this rule. The tool will check for both; hold this codebase to it
+  from the start.
 - **Explicit effects and errors:** declare `needs` and `fails` in Blood
   signatures; keep `main` thin; write tests in sibling `*_tests.blood` files.
 

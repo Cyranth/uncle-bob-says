@@ -1,0 +1,46 @@
+namespace uncle_bob_says
+
+fn clean_js() -> str {
+    "function ok() {\n  return 1;\n}\n"
+}
+
+fn long_js() -> str {
+    "function tooLong() {\n  let a = 1;\n  let b = 2;\n  let c = 3;\n  let d = 4;\n  let e = 5;\n  let f = 6;\n  let g = 7;\n  let h = 8;\n  let i = 9;\n  let j = 10;\n  let k = 11;\n  let l = 12;\n  let m = 13;\n  let n = 14;\n  let o = 15;\n  let p = 16;\n  let q = 17;\n  let r = 18;\n  let s = 19;\n  let t = 20;\n}\n"
+}
+
+fn nested_ts() -> str {
+    "function deep() {\n  if (true) {\n    if (true) {\n      if (true) {\n        if (true) {\n          return 1;\n        }\n      }\n    }\n  }\n}\n"
+}
+
+fn many_args_ts() -> str {
+    "function many(a: number, b: number, c: number, d: number) {\n  return a;\n}\n"
+}
+
+fn flag_ts() -> str {
+    "function bad(flag: boolean) {\n  return flag;\n}\n"
+}
+
+test "check_source stays quiet on clean js" {
+    let vs = check_source("ok.js", clean_js(), javascript_profile())
+    assert vs.len() == 0
+}
+
+test "check_source flags oversized js function" {
+    let vs = check_source("bad.js", long_js(), javascript_profile())
+    assert has_message(vs, "tooLong")
+}
+
+test "check_source flags deep nesting in ts" {
+    let vs = check_source("bad.ts", nested_ts(), typescript_profile())
+    assert has_message(vs, "nesting depth")
+}
+
+test "check_source flags too many arguments in ts" {
+    let vs = check_source("bad.ts", many_args_ts(), typescript_profile())
+    assert has_message(vs, "4 parameters")
+}
+
+test "check_source flags ts boolean flag" {
+    let vs = check_source("bad.ts", flag_ts(), typescript_profile())
+    assert has_message(vs, "boolean flag")
+}

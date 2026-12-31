@@ -1,0 +1,44 @@
+namespace uncle_bob_says
+
+fn clean_blood() -> str {
+    "fn ok() {\n  let x = 1\n  x\n}\n"
+}
+
+fn oversized_module() -> str {
+    let line = "let a = 1\n"
+    let text = ""
+    for i in 0..301 {
+        text.push(line)
+    }
+    text
+}
+
+pub fn has_message(vs: Vec<Violation>, needle: str) -> bool {
+    for i in 0..vs.len() {
+        if vs[i].message.contains(needle) { return true }
+    }
+    false
+}
+
+test "check_source stays quiet on clean code" {
+    let vs = check_source("ok.blood", clean_blood(), blood_profile())
+    assert vs.len() == 0
+}
+
+test "check_source flags oversized module at line one" {
+    let vs = check_source("big.blood", oversized_module(), blood_profile())
+    assert vs.len() == 1
+    assert vs[0].line == 1
+    assert vs[0].principle == "SRP"
+    assert has_message(vs, "301 code lines")
+}
+
+test "check_source stays quiet at the module line limit" {
+    let line = "let a = 1\n"
+    let text = ""
+    for i in 0..300 {
+        text.push(line)
+    }
+    let vs = check_source("limit.blood", text, blood_profile())
+    assert vs.len() == 0
+}

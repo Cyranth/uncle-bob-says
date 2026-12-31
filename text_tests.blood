@@ -1,0 +1,38 @@
+namespace uncle_bob_says
+
+test "trim_line removes spaces tabs and carriage returns" {
+    assert trim_line("  hello\t\r") == "hello"
+}
+
+test "find_byte locates first occurrence and reports absence" {
+    assert find_byte("a(b)c", 40) == 1
+    assert find_byte("abc", 40) == -1
+}
+
+test "find_last_byte locates last occurrence" {
+    assert find_last_byte("a(b)(c)", 41) == 6
+}
+
+test "count_byte counts occurrences" {
+    assert count_byte("a{b{c}", 123) == 2
+}
+
+test "depth_delta reports open close and neutral bytes" {
+    assert depth_delta(123, 123, 125) == 1
+    assert depth_delta(125, 123, 125) == -1
+    assert depth_delta(97, 123, 125) == 0
+}
+
+test "read_identifier stops at punctuation" {
+    assert read_identifier("my_fn(a: u64)") == "my_fn"
+}
+
+test "token_present matches whole tokens only" {
+    assert token_present("bool", "bool") == true
+    assert token_present("boolean", "bool") == false
+}
+
+test "append_line joins accumulated declaration text" {
+    assert append_line("", "fn f(") == "fn f("
+    assert append_line("fn f(", "a: u64) {") == "fn f( a: u64) {"
+}

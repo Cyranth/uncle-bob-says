@@ -13,3 +13,20 @@ test "banner is one line" {
     assert line.ends_with("\n")
     assert line.split("\n").len() == 2
 }
+
+test "scan_target uses the current directory by default" {
+    let empty = Vec.new<str>()
+    assert scan_target(empty) == "."
+}
+
+test "scan_target uses the first argument" {
+    let args = Vec.new<str>()
+    args.push("src")
+    assert scan_target(args) == "src"
+}
+
+test "format_violation matches the report line format" {
+    let reason = Reason { principle: "SRP", message: "module has 301 code lines" }
+    let v = make_warning("src/a.blood", 1, reason)
+    assert format_violation(v) == "src/a.blood:1 [warning] SRP: module has 301 code lines"
+}

@@ -1,7 +1,8 @@
 # Uncle Bob Says — v0 Specification
 
-Status: draft for v0. The scaffold exists; none of the scanning, scoring, or CI
-reporting behaviour below is implemented yet.
+Status: v0 in progress. The language-agnostic scanner, three language profiles,
+and the first four checks are implemented; scoring, trend reporting, and the
+remaining checks below are still planned.
 
 ## Purpose
 
@@ -15,38 +16,51 @@ final call.
 - **Input languages:** Blood, JavaScript, TypeScript.
 - **Analysis method:** text/token heuristics (no full type checker or semantic
   model), organized as a language-agnostic core plus per-language profiles.
-  Profiles describe comment syntax, import syntax, identifier conventions,
-  braces/indentation, and TODO markers for each language.
+  Profiles describe comment syntax, function-declaration patterns, and boolean
+  type tokens for each language; they are declarative data in `profile.blood`.
 - **Invocation:** scan files/directories and (later) compare commits for a score
   trend.
 
-## Checks (v0 planned)
+## Checks
 
 Each violation cites the principle it is associated with and a location.
 
-| Check | Principle | Heuristic |
-| --- | --- | --- |
-| Duplication | DRY | Repeated normalized token windows across or within files |
-| Oversized functions | SRP / Clean Code | Function body length and parameter span |
-| Oversized modules | SRP | File length, number of top-level declarations |
-| Deep nesting | Clean Code | Maximum brace/block nesting depth in a function |
-| Too many arguments | Clean Code | Parameter count in a declaration |
-| Flag arguments | Clean Code | Boolean-typed parameters (or boolean literals used as options) |
-| Fan-out / imports | SRP / ISP | Number of imports/dependencies and outgoing references per module |
-| Comment ratio | Clean Code | Comment lines relative to code lines |
-| TODO age | Clean Code | TODO/FIXME/HACK markers attributed to commit date/age |
-| Naming smells | Clean Code | Cryptic names, inconsistent casing, misleading abbreviations per profile |
-| Missing unit tests | Clean Code | Source files/modules with no corresponding unit tests |
-| Missing documentation | Clean Code | Public functionality with no documentation |
+| Check | Status | Principle | Heuristic |
+| --- | --- | --- | --- |
+| Duplication | Planned | DRY | Repeated normalized token windows across or within files |
+| Oversized functions | Implemented | SRP / Clean Code | Function body length over 20 lines |
+| Oversized modules | Implemented | SRP | More than 300 code lines (blanks and comments excluded) |
+| Deep nesting | Implemented | Clean Code | Maximum brace/block nesting depth over 3 in a function |
+| Too many arguments | Implemented | Clean Code | More than 3 parameters in a declaration |
+| Flag arguments | Implemented | Clean Code | Boolean-typed parameters (`bool` / `boolean`) |
+| Fan-out / imports | Planned | SRP / ISP | Number of imports/dependencies and outgoing references per module |
+| Comment ratio | Planned | Clean Code | Comment lines relative to code lines |
+| TODO age | Planned | Clean Code | TODO/FIXME/HACK markers attributed to commit date/age |
+| Naming smells | Planned | Clean Code | Cryptic names, inconsistent casing, misleading abbreviations per profile |
+| Missing unit tests | Planned | Clean Code | Source files/modules with no corresponding unit tests |
+| Missing documentation | Planned | Clean Code | Public functionality lacking documentation that explains why, a constraint, or non-obvious behaviour (not a name restatement) |
+
+## Thresholds decision
+
+Thresholds are settled for v0: **classic Uncle Bob / Clean Code defaults**,
+defined as named constants in one place (`thresholds.blood`): 20 function
+lines, 300 module code lines, nesting depth 3, and 3 parameters; boolean flag
+arguments are always violations. A configuration file to override defaults is
+deferred to **issue #10**. The codebase is expected to pass its own checks
+without weakening these thresholds.
+
+Blood test suites (`*_tests.blood`) are excluded from scans: they hold
+deliberately bad fixtures used to verify that checks fire. Generated/vendored
+directories (`.git`, `node_modules`, `.blood`) are also skipped.
 
 ## Output
 
-- **Violations:** `file:line`, severity, cited principle, and a short
-  explanation of the suspect.
-- **Score trend:** quality score per commit so a team can see whether the code
-  is improving or drifting.
-- **CI exit code:** non-zero exit status when the configured gate fails, so the
-  tool can be wired into continuous integration.
+- **Violations (implemented):** `file:line`, severity, cited principle, and a
+  short explanation of the suspect, printed after the banner.
+- **Score trend (planned):** quality score per commit so a team can see whether
+  the code is improving or drifting.
+- **CI exit code (implemented):** exit `1` when any violation is found, `0`
+  when clean, so the tool can be wired into continuous integration.
 - **Human-in-the-loop:** findings are suspects, never automatic rejections of
   semantic intent.
 
@@ -55,36 +69,21 @@ Each violation cites the principle it is associated with and a location.
 - No duplication of heuristics between language profiles: shared logic lives in
   the core, profile data stays declarative.
 - Small functions, single responsibility, meaningful names, no flag arguments
-  (see `AGENTS.md`); the codebase should pass its own future checks.
+  (see `AGENTS.md`); the codebase passes its own checks.
 - Adding a language or a check should be additive (new profile or rule), not a
   rewrite of a monolithic scanner.
 
 ## Open questions
 
-Thresholds are the main open decision: **Uncle Bob defaults vs Scott's taste**.
-
-1. Should we start from classic Uncle Bob/Clean Code defaults (e.g. short
-   functions, small argument counts, shallow nesting) or from Scott's preferred
-   thresholds for this project? Who has final say when they differ?
-2. Concrete numbers to settle per check:
-   - Maximum function lines (and whether blanks/comments count).
-   - Maximum module lines and declarations.
-   - Maximum nesting depth.
-   - Maximum arguments, and whether flag arguments are always a violation.
-   - Maximum fan-out / imports per module.
-   - Acceptable comment ratio, and whether doc comments count separately.
-   - TODO age thresholds for warning vs error.
-   - Naming patterns allowed per language profile.
-   - What counts as a corresponding unit test per language profile, and whether every source file needs one.
-   - What counts as documentation for public functionality (doc comment, README, docs page).
-   - Minimum token-window length for duplication and the ignore threshold for
-     generated/vendored files.
-3. Severity mapping, score formula, and the CI gate: which findings fail a
+1. Severity mapping, score formula, and the CI gate: which findings fail a
    build, and how much should a historical TODO or a small violation cost?
-4. How the per-commit score trend is stored and displayed (git history vs a
+2. How the per-commit score trend is stored and displayed (git history vs a
    local report file; plain text vs JSON).
-5. Whether v0 needs a configuration file at all, or fixed defaults plus
-   per-language profiles.
-
-These questions need Joan's and Scott's sign-off before rule thresholds are
-coded.
+3. Configuration file format and precedence for issue #10 (defaults, project
+   overrides, per-language overrides).
+4. Concrete numbers for the remaining planned checks: maximum fan-out /
+   imports per module, acceptable comment ratio, TODO age thresholds for
+   warning vs error, naming patterns allowed per language profile, what counts
+   as a corresponding unit test or useful documentation (not a name
+   restatement), and minimum token-window
+   length for duplication.

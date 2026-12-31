@@ -1,0 +1,82 @@
+namespace uncle_bob_says
+
+pub fn scan_path(path: str) -> Vec<Violation> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out = Vec.new<Violation>()
+    scan_path_into(path, mut out)?
+    out
+}
+
+pub fn scan_path_into(path: str, mut out: Vec<Violation>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if std.sys.Fs.exists(path)? == false {
+        return
+    }
+    let stat = std.sys.Fs.lstat(path)?
+    if is_dir_kind(stat.kind) {
+        scan_dir(path, mut out)?
+        return
+    }
+    scan_file(path, mut out)?
+}
+
+pub fn is_dir_kind(kind: std.sys.FileKind) -> bool {
+    match kind {
+        .Dir => true,
+        _ => false,
+    }
+}
+
+pub fn scan_dir(path: str, mut out: Vec<Violation>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let entries = std.sys.Fs.list(path)?
+    for i in 0..entries.len() {
+        scan_entry(entries[i], path, mut out)?
+    }
+}
+
+pub fn scan_entry(entry: std.sys.DirEntry, parent: str, mut out: Vec<Violation>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let name = entry.name
+    let child = std.path.join(parent, name)
+    if is_dir_kind(entry.kind) {
+        scan_child_dir(name, child, mut out)?
+        return
+    }
+    scan_file(child, mut out)?
+}
+
+pub fn scan_child_dir(name: str, child: str, mut out: Vec<Violation>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if is_skipped_dir(name) { return }
+    scan_dir(child, mut out)?
+}
+
+pub fn scan_file(path: str, mut out: Vec<Violation>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if is_test_fixture(path) { return }
+    let profile_opt = profile_for_path(path)
+    match profile_opt {
+        .Some(profile) => {
+            scan_profiled_file(path, profile, mut out)?
+        }
+        .None => { }
+    }
+}
+
+pub fn scan_profiled_file(path: str, profile: LanguageProfile, mut out: Vec<Violation>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let text_opt = read_source_text(path)?
+    match text_opt {
+        .Some(text) => {
+            append_violations(check_source(path, text, profile), mut out)
+        }
+        .None => { }
+    }
+}
+
+pub fn append_violations(found: Vec<Violation>, mut out: Vec<Violation>) {
+    for i in 0..found.len() {
+        out.push(found[i].clone())
+    }
+}
+
+/// Invalid UTF-8 files are skipped instead of failing the scan.
+pub fn read_source_text(path: str) -> Option<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let bytes = std.sys.Fs.read(path)?
+    let decoded = try std.text.from_utf8(bytes)
+    decoded.ok()
+}

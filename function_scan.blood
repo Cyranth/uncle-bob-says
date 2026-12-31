@@ -1,0 +1,119 @@
+namespace uncle_bob_says
+
+pub struct FunctionBlock {
+    /// Empty when no identifier follows the function keyword.
+    name: str,
+    /// 1-based file line number for reports, matching editor line numbers rather than 0-based positions in the lines list.
+    line: u64,
+    /// Counts every line from the first declaration line through the closing brace inclusive, including blanks and comments.
+    line_count: u64,
+    /// Braces only; parentheses and brackets do not count toward nesting.
+    max_depth: u64,
+    parameter_count: u64,
+    has_boolean_flag: bool,
+}
+
+pub fn scan_functions(text: str, profile: LanguageProfile) -> Vec<FunctionBlock> {
+    let lines = text.lines()
+    let found = Vec.new<FunctionBlock>()
+    let n = lines.len()
+    loop (idx: u64 = 0) {
+        if idx >= n { break found }
+        let trimmed = trim_line(lines[idx])
+        if line_starts_function(trimmed, profile) == false {
+            continue(idx + 1)
+        }
+        let block = read_function_block(lines, idx, profile)
+        found.push(move block)
+        let next = block_end_index(lines, idx) + 1
+        continue(next)
+    }
+}
+
+pub fn read_function_block(lines: Vec<str>, start: u64, profile: LanguageProfile) -> FunctionBlock {
+    let trimmed = trim_line(lines[start]).clone()
+    let name = extract_name(trimmed, profile)
+    let param_text = collect_param_text(lines, start)
+    let param_count = count_parameters(param_text)
+    let flag = has_boolean_flag_param(param_text, profile)
+    let end = block_end_index(lines, start)
+    let line_count = end - start + 1
+    let max_depth = max_depth_in_block(lines, start, end)
+    FunctionBlock {
+        name: name,
+        line: start + 1,
+        line_count: line_count,
+        max_depth: max_depth,
+        parameter_count: param_count,
+        has_boolean_flag: flag,
+    }
+}
+
+pub fn collect_param_text(lines: Vec<str>, start: u64) -> str {
+    let declaration = collect_declaration(lines, start)
+    extract_parameter_text(declaration).clone()
+}
+
+pub fn collect_declaration(lines: Vec<str>, start: u64) -> str {
+    let n = lines.len()
+    let out = ""
+    let paren: i64 = -1
+    loop (idx: u64 = start) {
+        if idx >= n { break out }
+        let line = lines[idx]
+        out = append_line(out, line)
+        paren = next_decl_paren(paren, line)
+        if paren == 0 { break out }
+        continue(idx + 1)
+    }
+}
+
+/// Tracks parameter-list parenthesis depth: -1 means no "(" has been seen yet (so earlier lines do
+/// not change depth), and 0 means parentheses are balanced so callers know the parameter list is done.
+pub fn next_decl_paren(paren: i64, line: str) -> i64 {
+    if paren < 0 {
+        if has_byte(line, 40) { return paren_delta(line) }
+        return -1
+    }
+    paren + paren_delta(line)
+}
+
+pub fn block_end_index(lines: Vec<str>, start: u64) -> u64 {
+    let n = lines.len()
+    let depth: i64 = -1
+    loop (idx: u64 = start) {
+        if idx >= n { break last_index(n) }
+        let line = lines[idx]
+        depth = next_block_depth(depth, line)
+        if depth == 0 { break idx }
+        continue(idx + 1)
+    }
+}
+
+/// Tracks function-body brace depth: -1 means no "{" has been seen yet (so header lines do not change
+/// depth), and 0 means braces are balanced so callers know the function block has ended.
+pub fn next_block_depth(depth: i64, line: str) -> i64 {
+    if depth < 0 {
+        if has_byte(line, 123) { return brace_delta(line) }
+        return -1
+    }
+    depth + brace_delta(line)
+}
+
+pub fn last_index(n: u64) -> u64 {
+    if n == 0 { return 0 }
+    n - 1
+}
+
+pub fn max_depth_in_block(lines: Vec<str>, start: u64, end: u64) -> u64 {
+    let depth: i64 = 0
+    let max_seen: u64 = 0
+    loop (idx: u64 = start) {
+        if idx > end { break max_seen }
+        let line = lines[idx]
+        let opened = entered_depth(depth, count_byte(line, 123))
+        if opened > max_seen { max_seen = opened }
+        depth = depth + brace_delta(line)
+        continue(idx + 1)
+    }
+}

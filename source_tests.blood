@@ -1,0 +1,27 @@
+namespace uncle_bob_says
+
+test "count_code_lines ignores blanks and comments" {
+    let text = "fn a() {\n  // comment\n\n  1\n}\n"
+    assert count_code_lines(text, "//") == 3
+}
+
+test "is_function_start detects blood fn" {
+    let profile = blood_profile()
+    assert is_function_start("fn foo() {", profile) == true
+}
+
+test "is_function_start ignores non function" {
+    let profile = blood_profile()
+    assert is_function_start("let x = 1", profile) == false
+}
+
+test "brace_delta and paren_delta track matching delimiters" {
+    assert brace_delta("if a { b }") == 0
+    assert brace_delta("if a {") == 1
+    assert paren_delta("fn f(a, b) {") == 0
+}
+
+test "entered_depth clamps negative values" {
+    assert entered_depth(0, 2) == 2
+    assert entered_depth(-1, 0) == 0
+}

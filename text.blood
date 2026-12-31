@@ -1,0 +1,119 @@
+namespace uncle_bob_says
+
+/// Trims only ASCII space (byte 32) and tab (byte 9), unlike stdlib trim_start which also strips newlines and carriage returns.
+pub fn trim_left(line: str) -> str {
+    let n = line.len()
+    loop (idx: u64 = 0) {
+        if idx >= n { break line[idx..n] }
+        let b = line.byte(idx)
+        if b == 32 { continue(idx + 1) }
+        if b == 9 { continue(idx + 1) }
+        break line[idx..n]
+    }
+}
+
+/// Trims trailing space (byte 32), tab (byte 9), and carriage return (byte 13, "\r"), unlike stdlib trim_end which also strips newlines.
+pub fn trim_right(line: str) -> str {
+    let n = line.len()
+    loop (idx: u64 = n) {
+        if idx == 0 { break "" }
+        let prev = idx - 1
+        let b = line.byte(prev)
+        if b == 32 { continue(prev) }
+        if b == 9 { continue(prev) }
+        if b == 13 { continue(prev) }
+        break line[0..idx]
+    }
+}
+
+pub fn trim_line(line: str) -> str {
+    trim_right(trim_left(line))
+}
+
+pub fn find_byte(text: str, needle: u8) -> i64 {
+    let n = text.len()
+    let out: i64 = -1
+    loop (idx: u64 = 0) {
+        if idx >= n { break out }
+        if text.byte(idx) == needle {
+            let found: i64 = idx.to_i64()
+            break found
+        }
+        continue(idx + 1)
+    }
+}
+
+pub fn find_last_byte(text: str, needle: u8) -> i64 {
+    let n = text.len()
+    let out: i64 = -1
+    loop (idx: u64 = 0) {
+        if idx >= n { break out }
+        if text.byte(idx) == needle {
+            out = idx.to_i64()
+        }
+        continue(idx + 1)
+    }
+}
+
+pub fn count_byte(text: str, needle: u8) -> u64 {
+    let n = text.len()
+    let count: u64 = 0
+    for i in 0..n {
+        if text.byte(i) == needle {
+            count = count + 1
+        }
+    }
+    count
+}
+
+pub fn has_byte(line: str, needle: u8) -> bool {
+    find_byte(line, needle) >= 0
+}
+
+pub fn depth_delta(b: u8, open: u8, close: u8) -> i64 {
+    if b == open { return 1 }
+    if b == close { return -1 }
+    0
+}
+
+/// Accepts only ASCII a-z, A-Z, 0-9, and "_" as identifier bytes, so bytes of non-ASCII UTF-8 characters act as token boundaries.
+pub fn is_ident_byte(b: u8) -> bool {
+    if b >= 97 {
+        if b <= 122 { return true }
+    }
+    if b >= 65 {
+        if b <= 90 { return true }
+    }
+    if b >= 48 {
+        if b <= 57 { return true }
+    }
+    if b == 95 { return true }
+    false
+}
+
+pub fn read_identifier(text: str) -> str {
+    let n = text.len()
+    loop (idx: u64 = 0) {
+        if idx >= n { break text[0..idx] }
+        if is_ident_byte(text.byte(idx)) == false { break text[0..idx] }
+        continue(idx + 1)
+    }
+}
+
+/// Requires an identifier boundary after the token so "bool" cannot match "boolean".
+pub fn token_present(text: str, token: str) -> bool {
+    if text.starts_with(token) == false { return false }
+    let next = token.len()
+    if next >= text.len() { return true }
+    is_ident_byte(text.byte(next)) == false
+}
+
+pub fn append_line(current: str, line: str) -> str {
+    if current.len() == 0 {
+        return line.clone()
+    }
+    let out = current.clone()
+    out.push(" ")
+    out.push(line)
+    out
+}

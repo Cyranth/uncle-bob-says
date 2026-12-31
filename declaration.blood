@@ -1,0 +1,84 @@
+namespace uncle_bob_says
+
+@derive(Copy)
+pub struct SplitState {
+    start: u64,
+    paren: i64,
+    bracket: i64,
+    brace: i64,
+}
+
+pub fn extract_parameter_text(trimmed: str) -> str {
+    let start = find_byte(trimmed, 40)
+    let end = find_last_byte(trimmed, 41)
+    if start < 0 { return "" }
+    if end <= start { return "" }
+    let from = start.to_u64() + 1
+    trimmed[from..end.to_u64()]
+}
+
+pub fn count_parameters(param_text: str) -> u64 {
+    let trimmed = trim_line(param_text)
+    if trimmed.len() == 0 { return 0 }
+    let parts = split_top_level(trimmed, 44)
+    let count: u64 = 0
+    for i in 0..parts.len() {
+        if trim_line(parts[i]).len() > 0 { count = count + 1 }
+    }
+    count
+}
+
+pub fn has_boolean_flag_param(param_text: str, profile: LanguageProfile) -> bool {
+    let trimmed = trim_line(param_text)
+    if trimmed.len() == 0 { return false }
+    if profile.boolean_type.len() == 0 { return false }
+    let parts = split_top_level(trimmed, 44)
+    for i in 0..parts.len() {
+        if param_has_type_token(parts[i], profile.boolean_type) {
+            return true
+        }
+    }
+    false
+}
+
+/// Inspects only text after the first ":" (byte 58) of a "name: type" parameter, so a parameter named "bool" ("bool: str") is not matched as a type.
+pub fn param_has_type_token(param: str, token: str) -> bool {
+    if token.len() == 0 { return false }
+    let colon = find_byte(param, 58)
+    if colon < 0 { return false }
+    let rest = param[colon.to_u64() + 1..param.len()]
+    token_present(trim_left(rest), token)
+}
+
+/// Splits on delim (for example 44 for ",") only outside (), [], and {} pairs, so commas inside types
+/// like "fn(u64, u64)" stay in one parameter. Angle brackets < and > are not tracked.
+pub fn split_top_level(text: str, delim: u8) -> Vec<str> {
+    let parts = Vec.new<str>()
+    let state = SplitState { start: 0, paren: 0, bracket: 0, brace: 0 }
+    let n = text.len()
+    loop (idx: u64 = 0) {
+        if idx >= n { break }
+        let b = text.byte(idx)
+        advance_split_state(mut state, b)
+        if is_top_level_delim(state, delim, b) {
+            parts.push(text[state.start..idx].clone())
+            state.start = idx + 1
+        }
+        continue(idx + 1)
+    }
+    parts.push(text[state.start..n].clone())
+    parts
+}
+
+pub fn advance_split_state(mut state: SplitState, b: u8) {
+    state.paren = state.paren + depth_delta(b, 40, 41)
+    state.bracket = state.bracket + depth_delta(b, 91, 93)
+    state.brace = state.brace + depth_delta(b, 123, 125)
+}
+
+pub fn is_top_level_delim(state: SplitState, delim: u8, b: u8) -> bool {
+    if b != delim { return false }
+    if state.paren != 0 { return false }
+    if state.bracket != 0 { return false }
+    state.brace == 0
+}

@@ -1,0 +1,94 @@
+namespace uncle_bob_says
+
+pub struct LanguageProfile {
+    name: str,
+    /// Includes the leading dot (such as ".js") because profile_for_path matches with ends_with; without the dot, "myjs" would falsely match "js".
+    extension: str,
+    line_comment: str,
+    function_starters: Vec<str>,
+    declaration_prefixes: Vec<str>,
+    /// Type token matched after ":" ("bool" or "boolean"); "" for JavaScript, whose parameters have no type annotations, turns off boolean flag checks.
+    boolean_type: str,
+}
+
+pub fn blood_profile() -> LanguageProfile {
+    let starters = Vec.new<str>()
+    starters.push("fn ")
+    let prefixes = Vec.new<str>()
+    prefixes.push("pub ")
+    prefixes.push("priv ")
+    LanguageProfile {
+        name: "Blood",
+        extension: ".blood",
+        line_comment: "//",
+        function_starters: starters,
+        declaration_prefixes: prefixes,
+        boolean_type: "bool",
+    }
+}
+
+pub fn javascript_profile() -> LanguageProfile {
+    let starters = Vec.new<str>()
+    starters.push("function ")
+    let prefixes = Vec.new<str>()
+    prefixes.push("export ")
+    prefixes.push("default ")
+    prefixes.push("async ")
+    LanguageProfile {
+        name: "JavaScript",
+        extension: ".js",
+        line_comment: "//",
+        function_starters: starters,
+        declaration_prefixes: prefixes,
+        boolean_type: "",
+    }
+}
+
+pub fn typescript_profile() -> LanguageProfile {
+    let starters = Vec.new<str>()
+    starters.push("function ")
+    let prefixes = Vec.new<str>()
+    prefixes.push("export ")
+    prefixes.push("default ")
+    prefixes.push("async ")
+    LanguageProfile {
+        name: "TypeScript",
+        extension: ".ts",
+        line_comment: "//",
+        function_starters: starters,
+        declaration_prefixes: prefixes,
+        boolean_type: "boolean",
+    }
+}
+
+pub fn builtin_profiles() -> Vec<LanguageProfile> {
+    let profiles = Vec.new<LanguageProfile>()
+    profiles.push(blood_profile())
+    profiles.push(javascript_profile())
+    profiles.push(typescript_profile())
+    profiles
+}
+
+pub fn profile_for_path(path: str) -> Option<LanguageProfile> {
+    let profiles = builtin_profiles()
+    for i in 0..profiles.len() {
+        let profile = profiles[i].clone()
+        if path.ends_with(profile.extension) {
+            return .Some(profile)
+        }
+    }
+    .None
+}
+
+/// Excludes Git data (.git), downloaded npm packages (node_modules), and Blood build/store output (.blood) so only authored source is scanned.
+pub fn is_skipped_dir(name: str) -> bool {
+    if name == ".git" { return true }
+    if name == "node_modules" { return true }
+    if name == ".blood" { return true }
+    false
+}
+
+/// Test suites hold deliberately bad fixtures, so scanning them would report intentional test data as findings.
+pub fn is_test_fixture(path: str) -> bool {
+    path.ends_with("_tests.blood")
+}

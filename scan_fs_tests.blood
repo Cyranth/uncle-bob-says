@@ -1,0 +1,45 @@
+namespace uncle_bob_says
+
+test "scan_path walks subdirectories and skips ignored folders" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj/src")?
+        std.sys.Fs.make_dir_all("/proj/.git")?
+        std.sys.Fs.make_dir_all("/proj/node_modules")?
+        std.sys.write_text("/proj/src/ok.blood", "fn ok() {\n  let x = 1\n}\n")?
+        std.sys.write_text("/proj/src/flag.blood", "fn bad(a: bool) {\n  a\n}\n")?
+        std.sys.write_text("/proj/src/many.js", "function many(a, b, c, d) { return a; }\n")?
+        std.sys.write_text("/proj/src/checks_tests.blood", "fn bad(a: bool) {\n  a\n}\n")?
+        std.sys.write_text("/proj/.git/hooks.blood", "fn bad(a: bool) {\n  a\n}\n")?
+        std.sys.write_text("/proj/node_modules/dep.js", "function many(a, b, c, d) { return a; }\n")?
+        let vs = scan_path("/proj")?
+        assert vs.len() == 2
+    }
+}
+
+test "scan_path accepts a single file" {
+    provide { std.sys.MemFs } {
+        std.sys.write_text("/solo.blood", "fn bad(a: bool) {\n  a\n}\n")?
+        let vs = scan_path("/solo.blood")?
+        assert vs.len() == 1
+        assert vs[0].file == "/solo.blood"
+    }
+}
+
+test "scan_path ignores a missing path" {
+    provide { std.sys.MemFs } {
+        let vs = scan_path("/missing")?
+        assert vs.len() == 0
+    }
+}
+
+test "read_source_text returns None for invalid utf8" {
+    provide { std.sys.MemFs } {
+        let bytes = Vec.new<u8>()
+        bytes.push(255)
+        std.sys.Fs.write("/bin.blood", bytes)?
+        match read_source_text("/bin.blood")? {
+            .Some(_) => { assert false }
+            .None => { assert true }
+        }
+    }
+}

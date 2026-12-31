@@ -1,0 +1,46 @@
+namespace uncle_bob_says
+
+test "profile_for_path finds blood" {
+    let p = profile_for_path("foo.blood")
+    match p {
+        .Some(profile) => { assert profile.name == "Blood" }
+        .None => { assert false }
+    }
+}
+
+test "profile_for_path finds javascript and typescript" {
+    let js = profile_for_path("foo.js")
+    let ts = profile_for_path("foo.ts")
+    match js {
+        .Some(profile) => { assert profile.name == "JavaScript" }
+        .None => { assert false }
+    }
+    match ts {
+        .Some(profile) => { assert profile.name == "TypeScript" }
+        .None => { assert false }
+    }
+}
+
+test "profile_for_path ignores unknown extension" {
+    let p = profile_for_path("README.md")
+    match p {
+        .Some(_) => { assert false }
+        .None => { assert true }
+    }
+}
+
+test "builtin_profiles lists all supported languages" {
+    assert builtin_profiles().len() == 3
+}
+
+test "is_skipped_dir skips generated and vcs directories" {
+    assert is_skipped_dir(".git") == true
+    assert is_skipped_dir("node_modules") == true
+    assert is_skipped_dir(".blood") == true
+    assert is_skipped_dir("src") == false
+}
+
+test "is_test_fixture excludes only blood test suites" {
+    assert is_test_fixture("checks_tests.blood") == true
+    assert is_test_fixture("src/main.blood") == false
+}
