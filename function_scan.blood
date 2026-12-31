@@ -1,22 +1,18 @@
 namespace uncle_bob_says
 
-/// A function-like block extracted from source text.
 pub struct FunctionBlock {
-    /// Name extracted from the declaration, when available.
+    /// Empty when no identifier follows the function keyword.
     name: str,
-    /// One-based line number where the declaration starts.
+    /// One-based; scan indices are zero-based.
     line: u64,
-    /// Number of source lines in the block, including declaration and closing brace.
+    /// Includes the declaration and closing brace.
     line_count: u64,
-    /// Maximum brace nesting depth reached inside the block.
+    /// Braces only; parentheses and brackets do not count toward nesting.
     max_depth: u64,
-    /// Number of parameters declared for the function.
     parameter_count: u64,
-    /// Reports whether any parameter is a boolean flag.
     has_boolean_flag: bool,
 }
 
-/// Collects function blocks from source text using a language profile.
 pub fn scan_functions(text: str, profile: LanguageProfile) -> Vec<FunctionBlock> {
     let lines = text.lines()
     let found = Vec.new<FunctionBlock>()
@@ -34,7 +30,6 @@ pub fn scan_functions(text: str, profile: LanguageProfile) -> Vec<FunctionBlock>
     }
 }
 
-/// Reads one function block starting at the given line index.
 pub fn read_function_block(lines: Vec<str>, start: u64, profile: LanguageProfile) -> FunctionBlock {
     let trimmed = trim_line(lines[start]).clone()
     let name = extract_name(trimmed, profile)
@@ -54,13 +49,11 @@ pub fn read_function_block(lines: Vec<str>, start: u64, profile: LanguageProfile
     }
 }
 
-/// Collects declaration text until the parameter list closes.
 pub fn collect_param_text(lines: Vec<str>, start: u64) -> str {
     let declaration = collect_declaration(lines, start)
     extract_parameter_text(declaration).clone()
 }
 
-/// Collects declaration lines until the parameter list closes.
 pub fn collect_declaration(lines: Vec<str>, start: u64) -> str {
     let n = lines.len()
     let out = ""
@@ -75,7 +68,7 @@ pub fn collect_declaration(lines: Vec<str>, start: u64) -> str {
     }
 }
 
-/// Updates parameter-paren depth, starting tracking at the first opening paren.
+/// -1 means no opening paren has been seen yet; earlier lines are ignored.
 pub fn next_decl_paren(paren: i64, line: str) -> i64 {
     if paren < 0 {
         if has_byte(line, 40) { return paren_delta(line) }
@@ -84,7 +77,6 @@ pub fn next_decl_paren(paren: i64, line: str) -> i64 {
     paren + paren_delta(line)
 }
 
-/// Finds the line index where a brace-delimited block ends.
 pub fn block_end_index(lines: Vec<str>, start: u64) -> u64 {
     let n = lines.len()
     let depth: i64 = -1
@@ -97,7 +89,7 @@ pub fn block_end_index(lines: Vec<str>, start: u64) -> u64 {
     }
 }
 
-/// Updates brace depth, starting tracking at the first opening brace.
+/// -1 means no opening brace has been seen yet; earlier lines are ignored.
 pub fn next_block_depth(depth: i64, line: str) -> i64 {
     if depth < 0 {
         if has_byte(line, 123) { return brace_delta(line) }
@@ -106,13 +98,11 @@ pub fn next_block_depth(depth: i64, line: str) -> i64 {
     depth + brace_delta(line)
 }
 
-/// Returns the last valid index for a length, or zero when empty.
 pub fn last_index(n: u64) -> u64 {
     if n == 0 { return 0 }
     n - 1
 }
 
-/// Computes maximum brace nesting depth inside a block.
 pub fn max_depth_in_block(lines: Vec<str>, start: u64, end: u64) -> u64 {
     let depth: i64 = 0
     let max_seen: u64 = 0

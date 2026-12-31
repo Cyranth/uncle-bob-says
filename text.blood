@@ -1,6 +1,6 @@
 namespace uncle_bob_says
 
-/// Removes leading spaces and tabs from a line.
+/// Strips only ASCII space and tab; Unicode whitespace is untouched.
 pub fn trim_left(line: str) -> str {
     let n = line.len()
     loop (idx: u64 = 0) {
@@ -12,7 +12,7 @@ pub fn trim_left(line: str) -> str {
     }
 }
 
-/// Removes trailing spaces, tabs, and carriage returns from a line.
+/// Also strips carriage returns so CRLF line endings do not count as code.
 pub fn trim_right(line: str) -> str {
     let n = line.len()
     loop (idx: u64 = n) {
@@ -26,12 +26,10 @@ pub fn trim_right(line: str) -> str {
     }
 }
 
-/// Removes leading and trailing whitespace from a line.
 pub fn trim_line(line: str) -> str {
     trim_right(trim_left(line))
 }
 
-/// Finds the first index of a byte in text, or -1 when missing.
 pub fn find_byte(text: str, needle: u8) -> i64 {
     let n = text.len()
     let out: i64 = -1
@@ -45,7 +43,6 @@ pub fn find_byte(text: str, needle: u8) -> i64 {
     }
 }
 
-/// Finds the last index of a byte in text, or -1 when missing.
 pub fn find_last_byte(text: str, needle: u8) -> i64 {
     let n = text.len()
     let out: i64 = -1
@@ -58,7 +55,6 @@ pub fn find_last_byte(text: str, needle: u8) -> i64 {
     }
 }
 
-/// Counts occurrences of a byte in text.
 pub fn count_byte(text: str, needle: u8) -> u64 {
     let n = text.len()
     let count: u64 = 0
@@ -70,19 +66,17 @@ pub fn count_byte(text: str, needle: u8) -> u64 {
     count
 }
 
-/// Reports whether a line contains a byte.
 pub fn has_byte(line: str, needle: u8) -> bool {
     find_byte(line, needle) >= 0
 }
 
-/// Returns 1 for an opening byte, -1 for a closing byte, and 0 otherwise.
 pub fn depth_delta(b: u8, open: u8, close: u8) -> i64 {
     if b == open { return 1 }
     if b == close { return -1 }
     0
 }
 
-/// Reports whether a byte can appear in an identifier.
+/// ASCII letters, digits, and underscore only.
 pub fn is_ident_byte(b: u8) -> bool {
     if b >= 97 {
         if b <= 122 { return true }
@@ -97,7 +91,6 @@ pub fn is_ident_byte(b: u8) -> bool {
     false
 }
 
-/// Reads an identifier from the start of text.
 pub fn read_identifier(text: str) -> str {
     let n = text.len()
     loop (idx: u64 = 0) {
@@ -107,7 +100,7 @@ pub fn read_identifier(text: str) -> str {
     }
 }
 
-/// Reports whether text starts with a whole token.
+/// Requires an identifier boundary after the token so "bool" cannot match "boolean".
 pub fn token_present(text: str, token: str) -> bool {
     if text.starts_with(token) == false { return false }
     let next = token.len()
@@ -115,7 +108,6 @@ pub fn token_present(text: str, token: str) -> bool {
     is_ident_byte(text.byte(next)) == false
 }
 
-/// Appends a line to accumulated text with a space separator.
 pub fn append_line(current: str, line: str) -> str {
     if current.len() == 0 {
         return line.clone()

@@ -1,19 +1,13 @@
 namespace uncle_bob_says
 
-/// Bracket nesting state while splitting a parameter list.
 @derive(Copy)
 pub struct SplitState {
-    /// Start index of the current part.
     start: u64,
-    /// Parenthesis nesting depth.
     paren: i64,
-    /// Square bracket nesting depth.
     bracket: i64,
-    /// Curly brace nesting depth.
     brace: i64,
 }
 
-/// Extracts the parameter list text from a declaration line.
 pub fn extract_parameter_text(trimmed: str) -> str {
     let start = find_byte(trimmed, 40)
     let end = find_last_byte(trimmed, 41)
@@ -23,7 +17,6 @@ pub fn extract_parameter_text(trimmed: str) -> str {
     trimmed[from..end.to_u64()]
 }
 
-/// Counts parameters in a raw parameter list text.
 pub fn count_parameters(param_text: str) -> u64 {
     let trimmed = trim_line(param_text)
     if trimmed.len() == 0 { return 0 }
@@ -35,7 +28,6 @@ pub fn count_parameters(param_text: str) -> u64 {
     count
 }
 
-/// Reports whether any parameter has the profile's boolean type token.
 pub fn has_boolean_flag_param(param_text: str, profile: LanguageProfile) -> bool {
     let trimmed = trim_line(param_text)
     if trimmed.len() == 0 { return false }
@@ -49,7 +41,7 @@ pub fn has_boolean_flag_param(param_text: str, profile: LanguageProfile) -> bool
     false
 }
 
-/// Reports whether a parameter declaration has the given type token after a colon.
+/// Only text after the first colon is inspected for a type token.
 pub fn param_has_type_token(param: str, token: str) -> bool {
     if token.len() == 0 { return false }
     let colon = find_byte(param, 58)
@@ -58,7 +50,7 @@ pub fn param_has_type_token(param: str, token: str) -> bool {
     token_present(trim_left(rest), token)
 }
 
-/// Splits text by a delimiter byte at top level (not inside brackets or braces).
+/// Top level excludes parentheses, square brackets, and braces.
 pub fn split_top_level(text: str, delim: u8) -> Vec<str> {
     let parts = Vec.new<str>()
     let state = SplitState { start: 0, paren: 0, bracket: 0, brace: 0 }
@@ -77,14 +69,12 @@ pub fn split_top_level(text: str, delim: u8) -> Vec<str> {
     parts
 }
 
-/// Updates bracket nesting depths for one byte of text.
 pub fn advance_split_state(mut state: SplitState, b: u8) {
     state.paren = state.paren + depth_delta(b, 40, 41)
     state.bracket = state.bracket + depth_delta(b, 91, 93)
     state.brace = state.brace + depth_delta(b, 123, 125)
 }
 
-/// Reports whether a byte is a top-level delimiter in the current state.
 pub fn is_top_level_delim(state: SplitState, delim: u8, b: u8) -> bool {
     if b != delim { return false }
     if state.paren != 0 { return false }

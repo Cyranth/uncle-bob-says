@@ -13,7 +13,6 @@ fn oversized_module() -> str {
     text
 }
 
-/// Reports whether any violation message contains the given text.
 pub fn has_message(vs: Vec<Violation>, needle: str) -> bool {
     for i in 0..vs.len() {
         if vs[i].message.contains(needle) { return true }

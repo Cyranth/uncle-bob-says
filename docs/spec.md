@@ -38,7 +38,7 @@ Each violation cites the principle it is associated with and a location.
 | TODO age | Planned | Clean Code | TODO/FIXME/HACK markers attributed to commit date/age |
 | Naming smells | Planned | Clean Code | Cryptic names, inconsistent casing, misleading abbreviations per profile |
 | Missing unit tests | Planned | Clean Code | Source files/modules with no corresponding unit tests |
-| Missing documentation | Planned | Clean Code | Public functionality with no documentation |
+| Missing documentation | Planned | Clean Code | Public functionality lacking documentation that explains why, a constraint, or non-obvious behaviour (not a name restatement) |
 
 ## Thresholds decision
 
@@ -84,5 +84,6 @@ directories (`.git`, `node_modules`, `.blood`) are also skipped.
 4. Concrete numbers for the remaining planned checks: maximum fan-out /
    imports per module, acceptable comment ratio, TODO age thresholds for
    warning vs error, naming patterns allowed per language profile, what counts
-   as a corresponding unit test or documentation, and minimum token-window
+   as a corresponding unit test or useful documentation (not a name
+   restatement), and minimum token-window
    length for duplication.

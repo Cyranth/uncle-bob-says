@@ -1,6 +1,5 @@
 namespace uncle_bob_says
 
-/// Appends a violation when a function takes too many parameters.
 pub fn append_parameter_violation(path: str, block: FunctionBlock, mut out: Vec<Violation>) {
     if block.parameter_count > max_parameters() {
         let reason = Reason {
@@ -11,7 +10,6 @@ pub fn append_parameter_violation(path: str, block: FunctionBlock, mut out: Vec<
     }
 }
 
-/// Builds the message for a too-many-parameters violation.
 pub fn parameter_message(name: str, count: u64) -> str {
     let msg = "function '"
     msg.push(name)
@@ -23,7 +21,6 @@ pub fn parameter_message(name: str, count: u64) -> str {
     msg
 }
 
-/// Appends a violation when a function takes a boolean flag argument.
 pub fn append_flag_violation(path: str, block: FunctionBlock, mut out: Vec<Violation>) {
     if block.has_boolean_flag {
         let reason = Reason {
@@ -34,7 +31,6 @@ pub fn append_flag_violation(path: str, block: FunctionBlock, mut out: Vec<Viola
     }
 }
 
-/// Builds the message for a boolean flag argument violation.
 pub fn flag_message(name: str) -> str {
     let msg = "function '"
     msg.push(name)
