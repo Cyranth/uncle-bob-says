@@ -1,0 +1,21 @@
+namespace uncle_bob_says
+
+/// Maximum number of lines allowed in a single function body.
+pub fn max_function_lines() -> u64 {
+    20
+}
+
+/// Maximum number of lines allowed in a single source module.
+pub fn max_module_lines() -> u64 {
+    300
+}
+
+/// Maximum brace nesting depth allowed inside a function.
+pub fn max_nesting_depth() -> u64 {
+    3
+}
+
+/// Maximum number of parameters allowed in a function declaration.
+pub fn max_parameters() -> u64 {
+    3
+}

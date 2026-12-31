@@ -1,0 +1,50 @@
+namespace uncle_bob_says
+
+/// A single code-quality suspect found by a check.
+pub struct Violation {
+    /// Path to the source file containing the suspect.
+    file: str,
+    /// One-based line number where the suspect starts.
+    line: u64,
+    /// Severity label for the finding.
+    severity: str,
+    /// Principle cited by the check (for example, SRP or Clean Code).
+    principle: str,
+    /// Short human-readable explanation of the suspect.
+    message: str,
+}
+
+/// A cited principle paired with a short explanation of a suspect.
+pub struct Reason {
+    /// Principle cited by the check.
+    principle: str,
+    /// Short human-readable explanation.
+    message: str,
+}
+
+/// Creates a warning violation at a source location for a reason.
+pub fn make_warning(path: str, line: u64, reason: Reason) -> Violation {
+    Violation {
+        file: path.clone(),
+        line: line,
+        severity: "warning",
+        principle: reason.principle.clone(),
+        message: reason.message.clone(),
+    }
+}
+
+/// Formats a violation as a single report line.
+pub fn format_violation(v: Violation) -> str {
+    let line = std.text.show<u64>(v.line)
+    let out = ""
+    out.push(v.file)
+    out.push(":")
+    out.push(line)
+    out.push(" [")
+    out.push(v.severity)
+    out.push("] ")
+    out.push(v.principle)
+    out.push(": ")
+    out.push(v.message)
+    out
+}

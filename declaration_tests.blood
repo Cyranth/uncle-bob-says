@@ -1,0 +1,37 @@
+namespace uncle_bob_says
+
+test "extract_parameter_text returns text between parens" {
+    assert extract_parameter_text("fn f(a: u64, b: u64) {") == "a: u64, b: u64"
+}
+
+test "count_parameters counts simple and nested parameters" {
+    assert count_parameters("a: u64, b: u64, c: u64") == 3
+    assert count_parameters("cb: fn(u64, u64), n: u64") == 2
+    assert count_parameters("") == 0
+}
+
+test "has_boolean_flag_param detects bool in blood" {
+    let params = "a: u64, enabled: bool"
+    assert has_boolean_flag_param(params, blood_profile()) == true
+}
+
+test "has_boolean_flag_param detects boolean in typescript" {
+    let params = "a: number, enabled: boolean"
+    assert has_boolean_flag_param(params, typescript_profile()) == true
+}
+
+test "has_boolean_flag_param stays quiet on clean parameters" {
+    let params = "a: u64, label: str"
+    assert has_boolean_flag_param(params, blood_profile()) == false
+}
+
+test "has_boolean_flag_param ignores boolean prefix in other type names" {
+    let params = "enabled: boolean_flag"
+    assert has_boolean_flag_param(params, blood_profile()) == false
+}
+
+test "split_top_level keeps nested delimiters together" {
+    let parts = split_top_level("cb: fn(u64, u64), n: u64", 44)
+    assert parts.len() == 2
+    assert parts[0] == "cb: fn(u64, u64)"
+}

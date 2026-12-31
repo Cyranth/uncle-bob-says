@@ -1,0 +1,127 @@
+namespace uncle_bob_says
+
+/// A function-like block extracted from source text.
+pub struct FunctionBlock {
+    /// Name extracted from the declaration, when available.
+    name: str,
+    /// One-based line number where the declaration starts.
+    line: u64,
+    /// Number of source lines in the block, including declaration and closing brace.
+    line_count: u64,
+    /// Maximum brace nesting depth reached inside the block.
+    max_depth: u64,
+    /// Number of parameters declared for the function.
+    parameter_count: u64,
+    /// Reports whether any parameter is a boolean flag.
+    has_boolean_flag: bool,
+}
+
+/// Collects function blocks from source text using a language profile.
+pub fn scan_functions(text: str, profile: LanguageProfile) -> Vec<FunctionBlock> {
+    let lines = text.lines()
+    let found = Vec.new<FunctionBlock>()
+    let n = lines.len()
+    loop (idx: u64 = 0) {
+        if idx >= n { break found }
+        let trimmed = trim_line(lines[idx])
+        if line_starts_function(trimmed, profile) == false {
+            continue(idx + 1)
+        }
+        let block = read_function_block(lines, idx, profile)
+        found.push(move block)
+        let next = block_end_index(lines, idx) + 1
+        continue(next)
+    }
+}
+
+/// Reads one function block starting at the given line index.
+pub fn read_function_block(lines: Vec<str>, start: u64, profile: LanguageProfile) -> FunctionBlock {
+    let trimmed = trim_line(lines[start]).clone()
+    let name = extract_name(trimmed, profile)
+    let param_text = collect_param_text(lines, start)
+    let param_count = count_parameters(param_text)
+    let flag = has_boolean_flag_param(param_text, profile)
+    let end = block_end_index(lines, start)
+    let line_count = end - start + 1
+    let max_depth = max_depth_in_block(lines, start, end)
+    FunctionBlock {
+        name: name,
+        line: start + 1,
+        line_count: line_count,
+        max_depth: max_depth,
+        parameter_count: param_count,
+        has_boolean_flag: flag,
+    }
+}
+
+/// Collects declaration text until the parameter list closes.
+pub fn collect_param_text(lines: Vec<str>, start: u64) -> str {
+    let declaration = collect_declaration(lines, start)
+    extract_parameter_text(declaration).clone()
+}
+
+/// Collects declaration lines until the parameter list closes.
+pub fn collect_declaration(lines: Vec<str>, start: u64) -> str {
+    let n = lines.len()
+    let out = ""
+    let paren: i64 = -1
+    loop (idx: u64 = start) {
+        if idx >= n { break out }
+        let line = lines[idx]
+        out = append_line(out, line)
+        paren = next_decl_paren(paren, line)
+        if paren == 0 { break out }
+        continue(idx + 1)
+    }
+}
+
+/// Updates parameter-paren depth, starting tracking at the first opening paren.
+pub fn next_decl_paren(paren: i64, line: str) -> i64 {
+    if paren < 0 {
+        if has_byte(line, 40) { return paren_delta(line) }
+        return -1
+    }
+    paren + paren_delta(line)
+}
+
+/// Finds the line index where a brace-delimited block ends.
+pub fn block_end_index(lines: Vec<str>, start: u64) -> u64 {
+    let n = lines.len()
+    let depth: i64 = -1
+    loop (idx: u64 = start) {
+        if idx >= n { break last_index(n) }
+        let line = lines[idx]
+        depth = next_block_depth(depth, line)
+        if depth == 0 { break idx }
+        continue(idx + 1)
+    }
+}
+
+/// Updates brace depth, starting tracking at the first opening brace.
+pub fn next_block_depth(depth: i64, line: str) -> i64 {
+    if depth < 0 {
+        if has_byte(line, 123) { return brace_delta(line) }
+        return -1
+    }
+    depth + brace_delta(line)
+}
+
+/// Returns the last valid index for a length, or zero when empty.
+pub fn last_index(n: u64) -> u64 {
+    if n == 0 { return 0 }
+    n - 1
+}
+
+/// Computes maximum brace nesting depth inside a block.
+pub fn max_depth_in_block(lines: Vec<str>, start: u64, end: u64) -> u64 {
+    let depth: i64 = 0
+    let max_seen: u64 = 0
+    loop (idx: u64 = start) {
+        if idx > end { break max_seen }
+        let line = lines[idx]
+        let opened = entered_depth(depth, count_byte(line, 123))
+        if opened > max_seen { max_seen = opened }
+        depth = depth + brace_delta(line)
+        continue(idx + 1)
+    }
+}

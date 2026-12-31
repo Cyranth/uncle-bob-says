@@ -1,0 +1,25 @@
+namespace uncle_bob_says
+
+test "line_starts_function recognizes blood visibility prefixes" {
+    let profile = blood_profile()
+    assert line_starts_function("pub fn work() {", profile) == true
+    assert line_starts_function("priv fn work() {", profile) == true
+    assert line_starts_function("let x = 1", profile) == false
+}
+
+test "line_starts_function recognizes js and ts declaration prefixes" {
+    let profile = typescript_profile()
+    assert line_starts_function("export default async function load() {", profile) == true
+    assert line_starts_function("const x = 1", profile) == false
+}
+
+test "extract_name strips prefixes and keywords" {
+    let profile = blood_profile()
+    assert extract_name("pub fn build() {", profile) == "build"
+    assert extract_name("export async function fetchAll() {", typescript_profile()) == "fetchAll"
+}
+
+test "strip_declaration_prefixes handles multiple prefixes" {
+    let profile = javascript_profile()
+    assert strip_declaration_prefixes("export default async function f() {", profile) == "function f() {"
+}

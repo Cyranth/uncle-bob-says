@@ -1,0 +1,17 @@
+namespace uncle_bob_says
+
+test "make_warning records a location and reason" {
+    let reason = Reason { principle: "Clean Code", message: "too long" }
+    let v = make_warning("src/a.blood", 12, reason)
+    assert v.file == "src/a.blood"
+    assert v.line == 12
+    assert v.severity == "warning"
+    assert v.principle == "Clean Code"
+    assert v.message == "too long"
+}
+
+test "format_violation prints file line severity principle and message" {
+    let reason = Reason { principle: "SRP", message: "module is too big" }
+    let v = make_warning("src/a.blood", 7, reason)
+    assert format_violation(v) == "src/a.blood:7 [warning] SRP: module is too big"
+}

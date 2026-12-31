@@ -1,0 +1,43 @@
+namespace uncle_bob_says
+
+/// Appends a violation when a function takes too many parameters.
+pub fn append_parameter_violation(path: str, block: FunctionBlock, mut out: Vec<Violation>) {
+    if block.parameter_count > max_parameters() {
+        let reason = Reason {
+            principle: "Clean Code",
+            message: parameter_message(block.name, block.parameter_count),
+        }
+        out.push(make_warning(path, block.line, reason))
+    }
+}
+
+/// Builds the message for a too-many-parameters violation.
+pub fn parameter_message(name: str, count: u64) -> str {
+    let msg = "function '"
+    msg.push(name)
+    msg.push("' takes ")
+    msg.push(std.text.show<u64>(count))
+    msg.push(" parameters (max ")
+    msg.push(std.text.show<u64>(max_parameters()))
+    msg.push(")")
+    msg
+}
+
+/// Appends a violation when a function takes a boolean flag argument.
+pub fn append_flag_violation(path: str, block: FunctionBlock, mut out: Vec<Violation>) {
+    if block.has_boolean_flag {
+        let reason = Reason {
+            principle: "Clean Code",
+            message: flag_message(block.name),
+        }
+        out.push(make_warning(path, block.line, reason))
+    }
+}
+
+/// Builds the message for a boolean flag argument violation.
+pub fn flag_message(name: str) -> str {
+    let msg = "function '"
+    msg.push(name)
+    msg.push("' takes a boolean flag argument; split into explicit functions")
+    msg
+}

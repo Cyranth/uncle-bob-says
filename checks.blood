@@ -1,0 +1,48 @@
+namespace uncle_bob_says
+
+/// A source file bundled with its language profile.
+pub struct SourceFile {
+    /// File path for reporting.
+    path: str,
+    /// Full source text.
+    text: str,
+    /// Language profile used for scanning.
+    profile: LanguageProfile,
+}
+
+/// Reports violations for a source file using the given profile.
+pub fn check_source(path: str, text: str, profile: LanguageProfile) -> Vec<Violation> {
+    let source = SourceFile {
+        path: path.clone(),
+        text: text.clone(),
+        profile: profile.clone(),
+    }
+    check_source_file(source)
+}
+
+/// Reports all violations for one source file.
+pub fn check_source_file(source: SourceFile) -> Vec<Violation> {
+    let out = Vec.new<Violation>()
+    append_module_size_violation(source, mut out)
+    append_function_violations(source, mut out)
+    out
+}
+
+/// Appends a module-size violation when the source is too long.
+pub fn append_module_size_violation(source: SourceFile, mut out: Vec<Violation>) {
+    let count = count_code_lines(source.text, source.profile.line_comment)
+    if count > max_module_lines() {
+        let reason = Reason { principle: "SRP", message: module_size_message(count) }
+        out.push(make_warning(source.path, 1, reason))
+    }
+}
+
+/// Builds the message for an oversized module violation.
+pub fn module_size_message(count: u64) -> str {
+    let msg = "module has "
+    msg.push(std.text.show<u64>(count))
+    msg.push(" code lines (max ")
+    msg.push(std.text.show<u64>(max_module_lines()))
+    msg.push(")")
+    msg
+}

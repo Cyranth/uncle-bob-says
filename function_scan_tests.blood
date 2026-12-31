@@ -1,0 +1,39 @@
+namespace uncle_bob_says
+
+fn sample_blood() -> str {
+    "fn short() {\n  let x = 1\n}\n\nfn long(a: u64, b: u64, c: u64, d: u64) {\n  let x = 1\n  let y = 2\n  let z = 3\n  let w = 4\n  let q = 5\n  let r = 6\n  let s = 7\n  let t = 8\n  let u = 9\n  let v = 10\n  let m = 11\n  let n = 12\n  let o = 13\n  let p = 14\n  let aa = 15\n  let bb = 16\n  let cc = 17\n  let dd = 18\n  let ee = 19\n  let ff = 20\n}\n"
+}
+
+test "scan_functions finds blood functions" {
+    let blocks = scan_functions(sample_blood(), blood_profile())
+    assert blocks.len() == 2
+    assert blocks[0].name == "short"
+    assert blocks[1].name == "long"
+    assert blocks[1].line == 5
+}
+
+test "scan_functions counts parameters and lines" {
+    let blocks = scan_functions(sample_blood(), blood_profile())
+    assert blocks[1].parameter_count == 4
+    assert blocks[1].line_count == 22
+}
+
+test "scan_functions detects bool flag" {
+    let text = "fn bad(flag: bool) {\n  flag\n}\n"
+    let blocks = scan_functions(text, blood_profile())
+    assert blocks[0].has_boolean_flag == true
+}
+
+test "scan_functions tracks multiline parameter lists" {
+    let text = "pub fn wide(\n  a: u64,\n  enabled: bool,\n) {\n  a\n}\n"
+    let blocks = scan_functions(text, blood_profile())
+    assert blocks.len() == 1
+    assert blocks[0].parameter_count == 2
+    assert blocks[0].has_boolean_flag == true
+}
+
+test "block_end_index and max_depth_in_block report block shape" {
+    let lines = "fn f() {\n  if a {\n    if b {\n      let x = 1\n    }\n  }\n}\n".lines()
+    assert block_end_index(lines, 0) == 6
+    assert max_depth_in_block(lines, 0, 6) == 3
+}

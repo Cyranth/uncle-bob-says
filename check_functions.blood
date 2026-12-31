@@ -1,0 +1,63 @@
+namespace uncle_bob_says
+
+/// Appends violations found in function blocks.
+pub fn append_function_violations(source: SourceFile, mut out: Vec<Violation>) {
+    let blocks = scan_functions(source.text, source.profile)
+    for i in 0..blocks.len() {
+        append_block_violations(source.path, blocks[i], mut out)
+    }
+}
+
+/// Appends all violations for one function block.
+pub fn append_block_violations(path: str, block: FunctionBlock, mut out: Vec<Violation>) {
+    append_function_length_violation(path, block, mut out)
+    append_nesting_violation(path, block, mut out)
+    append_parameter_violation(path, block, mut out)
+    append_flag_violation(path, block, mut out)
+}
+
+/// Appends a violation when a function is too long.
+pub fn append_function_length_violation(path: str, block: FunctionBlock, mut out: Vec<Violation>) {
+    if block.line_count > max_function_lines() {
+        let reason = Reason {
+            principle: "SRP/Clean Code",
+            message: function_length_message(block.name, block.line_count),
+        }
+        out.push(make_warning(path, block.line, reason))
+    }
+}
+
+/// Builds the message for an oversized function violation.
+pub fn function_length_message(name: str, count: u64) -> str {
+    let msg = "function '"
+    msg.push(name)
+    msg.push("' has ")
+    msg.push(std.text.show<u64>(count))
+    msg.push(" lines (max ")
+    msg.push(std.text.show<u64>(max_function_lines()))
+    msg.push(")")
+    msg
+}
+
+/// Appends a violation when nesting is too deep.
+pub fn append_nesting_violation(path: str, block: FunctionBlock, mut out: Vec<Violation>) {
+    if block.max_depth > max_nesting_depth() {
+        let reason = Reason {
+            principle: "Clean Code",
+            message: nesting_message(block.name, block.max_depth),
+        }
+        out.push(make_warning(path, block.line, reason))
+    }
+}
+
+/// Builds the message for a deep nesting violation.
+pub fn nesting_message(name: str, depth: u64) -> str {
+    let msg = "function '"
+    msg.push(name)
+    msg.push("' reaches nesting depth ")
+    msg.push(std.text.show<u64>(depth))
+    msg.push(" (max ")
+    msg.push(std.text.show<u64>(max_nesting_depth()))
+    msg.push(")")
+    msg
+}

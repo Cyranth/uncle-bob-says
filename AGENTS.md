@@ -10,8 +10,9 @@ per-language profiles, flag suspects against SOLID, DRY, and Clean Code (Uncle
 Bob), report scores across commits, and return an exit code for CI. The tool
 flags suspects; a human makes the final semantic call.
 
-This repository is in the early scaffold stage: the Blood package builds, tests,
-and prints a one-line banner. No scanning or scoring exists yet.
+The Blood package builds, tests, and scans Blood, JavaScript, and TypeScript
+for the first four Clean Code / SOLID checks. Score trends and the remaining
+checks in `docs/spec.md` are not implemented yet.
 
 ## Code rules (SOLID, DRY, Clean Code)
 

@@ -1,0 +1,106 @@
+namespace uncle_bob_says
+
+/// Declarative description of a language's source syntax.
+pub struct LanguageProfile {
+    /// Human-readable language name.
+    name: str,
+    /// File extension including the leading dot.
+    extension: str,
+    /// Prefix that starts a single-line comment.
+    line_comment: str,
+    /// Tokens that can begin a function declaration.
+    function_starters: Vec<str>,
+    /// Tokens that can precede a function declaration keyword.
+    declaration_prefixes: Vec<str>,
+    /// Type token marking a boolean parameter, or empty when untyped.
+    boolean_type: str,
+}
+
+/// Returns the built-in profile for Blood source files.
+pub fn blood_profile() -> LanguageProfile {
+    let starters = Vec.new<str>()
+    starters.push("fn ")
+    let prefixes = Vec.new<str>()
+    prefixes.push("pub ")
+    prefixes.push("priv ")
+    LanguageProfile {
+        name: "Blood",
+        extension: ".blood",
+        line_comment: "//",
+        function_starters: starters,
+        declaration_prefixes: prefixes,
+        boolean_type: "bool",
+    }
+}
+
+/// Returns the built-in profile for JavaScript source files.
+pub fn javascript_profile() -> LanguageProfile {
+    let starters = Vec.new<str>()
+    starters.push("function ")
+    let prefixes = Vec.new<str>()
+    prefixes.push("export ")
+    prefixes.push("default ")
+    prefixes.push("async ")
+    LanguageProfile {
+        name: "JavaScript",
+        extension: ".js",
+        line_comment: "//",
+        function_starters: starters,
+        declaration_prefixes: prefixes,
+        boolean_type: "",
+    }
+}
+
+/// Returns the built-in profile for TypeScript source files.
+pub fn typescript_profile() -> LanguageProfile {
+    let starters = Vec.new<str>()
+    starters.push("function ")
+    let prefixes = Vec.new<str>()
+    prefixes.push("export ")
+    prefixes.push("default ")
+    prefixes.push("async ")
+    LanguageProfile {
+        name: "TypeScript",
+        extension: ".ts",
+        line_comment: "//",
+        function_starters: starters,
+        declaration_prefixes: prefixes,
+        boolean_type: "boolean",
+    }
+}
+
+/// Returns all built-in language profiles.
+pub fn builtin_profiles() -> Vec<LanguageProfile> {
+    let profiles = Vec.new<LanguageProfile>()
+    profiles.push(blood_profile())
+    profiles.push(javascript_profile())
+    profiles.push(typescript_profile())
+    profiles
+}
+
+/// Finds the profile whose extension matches the file path.
+pub fn profile_for_path(path: str) -> Option<LanguageProfile> {
+    let profiles = builtin_profiles()
+    for i in 0..profiles.len() {
+        let profile = profiles[i].clone()
+        if path.ends_with(profile.extension) {
+            return .Some(profile)
+        }
+    }
+    .None
+}
+
+/// Reports whether a directory name should be skipped during scanning.
+pub fn is_skipped_dir(name: str) -> bool {
+    if name == ".git" { return true }
+    if name == "node_modules" { return true }
+    if name == ".blood" { return true }
+    false
+}
+
+/// Reports whether a file is a test suite holding deliberately bad fixtures.
+/// Test suites exercise checks with bad code, so scanning them would report
+/// intentional test data as findings.
+pub fn is_test_fixture(path: str) -> bool {
+    path.ends_with("_tests.blood")
+}

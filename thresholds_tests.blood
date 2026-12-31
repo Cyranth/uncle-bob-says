@@ -1,0 +1,17 @@
+namespace uncle_bob_says
+
+test "function limit is Uncle Bob default" {
+    assert max_function_lines() == 20
+}
+
+test "module limit is Uncle Bob default" {
+    assert max_module_lines() == 300
+}
+
+test "nesting limit is Uncle Bob default" {
+    assert max_nesting_depth() == 3
+}
+
+test "argument limit is Uncle Bob default" {
+    assert max_parameters() == 3
+}

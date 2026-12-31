@@ -1,0 +1,30 @@
+namespace uncle_bob_says
+
+test "too many arguments is flagged with Clean Code" {
+    let text = "fn many(a: u64, b: u64, c: u64, d: u64) {\n  a\n}\n"
+    let vs = check_source("many.blood", text, blood_profile())
+    assert vs.len() == 1
+    assert vs[0].line == 1
+    assert vs[0].principle == "Clean Code"
+    assert has_message(vs, "4 parameters")
+}
+
+test "three arguments are quiet" {
+    let text = "fn three(a: u64, b: u64, c: u64) {\n  a\n}\n"
+    let vs = check_source("three.blood", text, blood_profile())
+    assert vs.len() == 0
+}
+
+test "boolean flag argument is flagged with Clean Code" {
+    let text = "fn bad(enabled: bool) {\n  enabled\n}\n"
+    let vs = check_source("flag.blood", text, blood_profile())
+    assert vs.len() == 1
+    assert vs[0].principle == "Clean Code"
+    assert has_message(vs, "boolean flag")
+}
+
+test "non boolean arguments are quiet" {
+    let text = "fn good(count: u64, label: str) {\n  count\n}\n"
+    let vs = check_source("good.blood", text, blood_profile())
+    assert vs.len() == 0
+}

@@ -1,17 +1,17 @@
 # Uncle Bob Says
 
 Uncle Bob Says watches your code for DRY, SOLID, and Clean Code habits. It is a
-language-agnostic code-quality monitor written in Blood: it will scan Blood,
-JavaScript, and TypeScript with text/token heuristics and per-language
-profiles, flag suspects, and help teams keep projects tidy with human review
-for the final call.
+language-agnostic code-quality monitor written in Blood: it scans Blood,
+JavaScript, and TypeScript with text/token heuristics and declarative
+per-language profiles, flags suspects, and returns an exit code for CI. Findings
+are suspects; a human makes the final semantic call.
 
-## Status: early scaffold
+## Status: scanner core and first four checks
 
-The Blood package, a one-line banner (`Uncle Bob Says v0.1.0`), and a small
-test suite are in place. **No scanning, scoring, or CI reporting is implemented
-yet.** See [docs/spec.md](docs/spec.md) for the v0 design and open questions,
-and [AGENTS.md](AGENTS.md) for coding and review rules.
+The Blood package, language-agnostic scanner, per-language profiles, four
+checks, and unit test suites are implemented. Score trends across commits and
+configuration files are not implemented yet (see [docs/spec.md](docs/spec.md)
+and [AGENTS.md](AGENTS.md) for design and review rules).
 
 ## Build, test, and run with Blood
 
@@ -26,35 +26,62 @@ export LD_LIBRARY_PATH="$HOME/.local/clang18/usr/lib/llvm-18/lib:$HOME/.local/cl
 ```sh
 blood check   # type and effect check
 blood test    # run *_tests.blood suites
-blood run     # print the current banner
+blood lint    # lint pass
+blood run     # scan the current directory
 blood build   # build a native executable (optional)
 ```
 
 `blood guide`, `blood guide std`, and `blood guide list` document the language
 and standard library offline.
 
+## Usage
+
+```sh
+blood run                 # scan the current directory
+blood run -- path/to/dir  # scan a directory recursively
+blood run -- path/to/file.blood
+```
+
+The tool prints `Uncle Bob Says v0.1.0` first, then one line per violation:
+
+```text
+path/to/file.blood:12 [warning] Clean Code: function 'many' takes 5 parameters (max 3)
+```
+
+Exit status is `0` when no violations are found and `1` when any violation is
+found, so it can gate CI. The scan recurses through `.blood`, `.js`, and `.ts`
+files, skipping `.git`, `node_modules`, and `.blood` directories. Blood test
+suites (`*_tests.blood`) are excluded because they intentionally contain bad
+fixtures used to exercise the checks.
+
+## Implemented checks
+
+Thresholds are Uncle Bob / Clean Code defaults defined as named constants in
+`thresholds.blood`; a config file is planned for issue #10.
+
+| Check | Principle | Default heuristic |
+| --- | --- | --- |
+| Oversized functions | SRP / Clean Code | More than 20 lines |
+| Oversized modules | SRP | More than 300 code lines (blanks and comments excluded) |
+| Deep nesting | Clean Code | Brace/block depth over 3 inside a function |
+| Too many arguments | Clean Code | More than 3 parameters |
+| Flag arguments | Clean Code | Any boolean-typed parameter (`bool` / `boolean`) |
+
+Language syntax (comment prefix, function-declaration starters and prefixes,
+boolean type token) is declarative in `profile.blood`. Adding a language means
+adding a profile; adding a check means adding a rule, not rewriting the scanner.
+
 ## Planned checks
 
-Text/token heuristics with per-language profiles, each reporting `file:line`,
-severity, and the principle cited:
-
-- Duplication (DRY)
-- Oversized functions and modules (SRP / Clean Code)
-- Deep nesting and too many arguments (Clean Code)
-- Flag arguments (Clean Code)
-- Fan-out / imports (SRP / ISP)
-- Comment ratio and TODO age (Clean Code)
-- Naming smells (Clean Code)
-
-Planned output: violations, a score trend per commit, and a CI exit code.
-Findings are suspects; a human makes the final semantic call. Thresholds (Uncle
-Bob defaults vs Scott's taste) are still open in `docs/spec.md`.
+Further checks in `docs/spec.md` (duplication, fan-out, comment ratio, TODO age,
+naming smells, missing tests, missing documentation) and a per-commit score
+trend remain planned.
 
 ## Contributing
 
 Work on a topic branch, never push to `main`, and open a pull request for Scott
-to review and approve. Run `blood check` and `blood test` before asking for
-review.
+to review and approve. Run `blood check`, `blood test`, and `blood lint` before
+asking for review, and verify that `blood run` is clean on this repository.
 
 ## Licence
 

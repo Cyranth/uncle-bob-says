@@ -1,0 +1,45 @@
+namespace uncle_bob_says
+
+/// Reports whether a line opens a function block for the given profile.
+pub fn line_starts_function(trimmed: str, profile: LanguageProfile) -> bool {
+    let body = strip_declaration_prefixes(trimmed, profile)
+    is_function_start(body, profile)
+}
+
+/// Extracts a best-effort function name from a declaration line.
+pub fn extract_name(trimmed: str, profile: LanguageProfile) -> str {
+    let body = strip_declaration_prefixes(trimmed, profile)
+    let after_keyword = strip_function_keyword(body, profile.function_starters)
+    read_identifier(trim_left(after_keyword)).clone()
+}
+
+/// Strips all leading declaration prefixes allowed by the profile.
+pub fn strip_declaration_prefixes(trimmed: str, profile: LanguageProfile) -> str {
+    let current = trim_left(trimmed).clone()
+    loop (pass: u64 = 0) {
+        let .Some(next) = strip_matching_prefix(current, profile.declaration_prefixes) else { break current.clone() }
+        current = next
+        continue(pass + 1)
+    }
+}
+
+/// Strips the first matching prefix, returning None when no prefix matches.
+pub fn strip_matching_prefix(text: str, prefixes: Vec<str>) -> Option<str> {
+    for i in 0..prefixes.len() {
+        let prefix = prefixes[i]
+        if text.starts_with(prefix) {
+            return .Some(trim_left(text[prefix.len()..text.len()]).clone())
+        }
+    }
+    .None
+}
+
+/// Removes the matching function keyword from a declaration line.
+pub fn strip_function_keyword(text: str, starters: Vec<str>) -> str {
+    for i in 0..starters.len() {
+        if text.starts_with(starters[i]) {
+            return text[starters[i].len()..text.len()]
+        }
+    }
+    text.clone()
+}
