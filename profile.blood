@@ -2,12 +2,12 @@ namespace uncle_bob_says
 
 pub struct LanguageProfile {
     name: str,
-    /// Includes the leading dot; profile_for_path matches it with ends_with.
+    /// Includes the leading dot (such as ".js") because profile_for_path matches with ends_with; without the dot, "myjs" would falsely match "js".
     extension: str,
     line_comment: str,
     function_starters: Vec<str>,
     declaration_prefixes: Vec<str>,
-    /// Empty for untyped languages, which disables boolean flag detection.
+    /// Type token matched after ":" ("bool" or "boolean"); "" for JavaScript, whose parameters have no type annotations, turns off boolean flag checks.
     boolean_type: str,
 }
 
@@ -80,7 +80,7 @@ pub fn profile_for_path(path: str) -> Option<LanguageProfile> {
     .None
 }
 
-/// Generated and VCS directories are excluded so scans cover authored source only.
+/// Excludes Git data (.git), downloaded npm packages (node_modules), and Blood build/store output (.blood) so only authored source is scanned.
 pub fn is_skipped_dir(name: str) -> bool {
     if name == ".git" { return true }
     if name == "node_modules" { return true }

@@ -1,6 +1,6 @@
 namespace uncle_bob_says
 
-/// Strips only ASCII space and tab; Unicode whitespace is untouched.
+/// Trims only ASCII space (byte 32) and tab (byte 9), unlike stdlib trim_start which also strips newlines and carriage returns.
 pub fn trim_left(line: str) -> str {
     let n = line.len()
     loop (idx: u64 = 0) {
@@ -12,7 +12,7 @@ pub fn trim_left(line: str) -> str {
     }
 }
 
-/// Also strips carriage returns so CRLF line endings do not count as code.
+/// Trims trailing space (byte 32), tab (byte 9), and carriage return (byte 13, "\r"), unlike stdlib trim_end which also strips newlines.
 pub fn trim_right(line: str) -> str {
     let n = line.len()
     loop (idx: u64 = n) {
@@ -76,7 +76,7 @@ pub fn depth_delta(b: u8, open: u8, close: u8) -> i64 {
     0
 }
 
-/// ASCII letters, digits, and underscore only.
+/// Accepts only ASCII a-z, A-Z, 0-9, and "_" as identifier bytes, so bytes of non-ASCII UTF-8 characters act as token boundaries.
 pub fn is_ident_byte(b: u8) -> bool {
     if b >= 97 {
         if b <= 122 { return true }

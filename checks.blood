@@ -22,7 +22,7 @@ pub fn check_source_file(source: SourceFile) -> Vec<Violation> {
     out
 }
 
-/// Module-level findings anchor to line 1 because they concern the whole file.
+/// A module-size problem concerns the whole file and has no single offending line, so it is reported at line 1 (the first 1-based line number).
 pub fn append_module_size_violation(source: SourceFile, mut out: Vec<Violation>) {
     let count = count_code_lines(source.text, source.profile.line_comment)
     if count > max_module_lines() {

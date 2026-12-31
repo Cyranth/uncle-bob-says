@@ -41,7 +41,7 @@ pub fn has_boolean_flag_param(param_text: str, profile: LanguageProfile) -> bool
     false
 }
 
-/// Only text after the first colon is inspected for a type token.
+/// Inspects only text after the first ":" (byte 58) of a "name: type" parameter, so a parameter named "bool" ("bool: str") is not matched as a type.
 pub fn param_has_type_token(param: str, token: str) -> bool {
     if token.len() == 0 { return false }
     let colon = find_byte(param, 58)
@@ -50,7 +50,8 @@ pub fn param_has_type_token(param: str, token: str) -> bool {
     token_present(trim_left(rest), token)
 }
 
-/// Top level excludes parentheses, square brackets, and braces.
+/// Splits on delim (for example 44 for ",") only outside (), [], and {} pairs, so commas inside types
+/// like "fn(u64, u64)" stay in one parameter. Angle brackets < and > are not tracked.
 pub fn split_top_level(text: str, delim: u8) -> Vec<str> {
     let parts = Vec.new<str>()
     let state = SplitState { start: 0, paren: 0, bracket: 0, brace: 0 }

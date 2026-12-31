@@ -49,7 +49,7 @@ pub fn byte_delta(line: str, open: u8, close: u8) -> i64 {
     }
 }
 
-/// Clamps negative depths so unbalanced closing delimiters cannot inflate reported depth.
+/// Clamps to 0 before converting because Blood's .to_u64() wraps negative numbers to huge values, which would falsely spike reported nesting depth.
 pub fn to_depth_u64(depth: i64) -> u64 {
     if depth <= 0 { return 0 }
     depth.to_u64()

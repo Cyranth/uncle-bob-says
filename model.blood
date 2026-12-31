@@ -1,6 +1,6 @@
 namespace uncle_bob_says
 
-/// A suspect for human review, not a semantic verdict.
+/// A suspect for human review, not a proven defect: checks match text patterns without a type checker, so a human makes the final call.
 pub struct Violation {
     file: str,
     line: u64,

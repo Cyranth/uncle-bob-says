@@ -3,9 +3,9 @@ namespace uncle_bob_says
 pub struct FunctionBlock {
     /// Empty when no identifier follows the function keyword.
     name: str,
-    /// One-based; scan indices are zero-based.
+    /// 1-based file line number for reports, matching editor line numbers rather than 0-based positions in the lines list.
     line: u64,
-    /// Includes the declaration and closing brace.
+    /// Counts every line from the first declaration line through the closing brace inclusive, including blanks and comments.
     line_count: u64,
     /// Braces only; parentheses and brackets do not count toward nesting.
     max_depth: u64,
@@ -68,7 +68,8 @@ pub fn collect_declaration(lines: Vec<str>, start: u64) -> str {
     }
 }
 
-/// -1 means no opening paren has been seen yet; earlier lines are ignored.
+/// Tracks parameter-list parenthesis depth: -1 means no "(" has been seen yet (so earlier lines do
+/// not change depth), and 0 means parentheses are balanced so callers know the parameter list is done.
 pub fn next_decl_paren(paren: i64, line: str) -> i64 {
     if paren < 0 {
         if has_byte(line, 40) { return paren_delta(line) }
@@ -89,7 +90,8 @@ pub fn block_end_index(lines: Vec<str>, start: u64) -> u64 {
     }
 }
 
-/// -1 means no opening brace has been seen yet; earlier lines are ignored.
+/// Tracks function-body brace depth: -1 means no "{" has been seen yet (so header lines do not change
+/// depth), and 0 means braces are balanced so callers know the function block has ended.
 pub fn next_block_depth(depth: i64, line: str) -> i64 {
     if depth < 0 {
         if has_byte(line, 123) { return brace_delta(line) }

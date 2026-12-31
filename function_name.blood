@@ -5,7 +5,8 @@ pub fn line_starts_function(trimmed: str, profile: LanguageProfile) -> bool {
     is_function_start(body, profile)
 }
 
-/// Best-effort text extraction; returns "" when no identifier follows the keyword.
+/// Callers must pass a line already matched as a function start: when no starter keyword matches, it
+/// is not removed and the line's first identifier-like word (such as "let") is returned instead of "".
 pub fn extract_name(trimmed: str, profile: LanguageProfile) -> str {
     let body = strip_declaration_prefixes(trimmed, profile)
     let after_keyword = strip_function_keyword(body, profile.function_starters)

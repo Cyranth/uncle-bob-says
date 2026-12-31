@@ -1,6 +1,6 @@
 namespace uncle_bob_says
 
-/// Classic Clean Code defaults shared by every check; see docs/spec.md before changing them.
+/// Classic Clean Code default from Uncle Bob's rules, not a number tuned to this repo; docs/spec.md ("Thresholds decision") covers the fixed v0 thresholds.
 pub fn max_function_lines() -> u64 {
     20
 }

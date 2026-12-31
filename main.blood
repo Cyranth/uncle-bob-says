@@ -4,7 +4,7 @@ pub fn banner() -> str {
     "Uncle Bob Says v0.1.0\n"
 }
 
-/// Defaults to "." when no path argument is given.
+/// Defaults to the current directory (".") when no path argument is given, so the tool can run bare in a project root.
 pub fn scan_target(args: Vec<str>) -> str {
     if args.len() > 0 {
         return args[0].clone()
@@ -32,7 +32,7 @@ pub fn run_scan(target: str) -> bool needs { std.sys.Fs, std.sys.Stdio } fails {
     report_violations(violations)?
 }
 
-/// Returns 1 when any violation is found so CI can gate on it.
+/// Becomes the process exit status; CI (continuous integration) fails a build on any non-zero exit status, which is why 1 means findings.
 pub fn run_cli() -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
     std.sys.Stdio.write_out(banner())?
     let args = std.os.args()
