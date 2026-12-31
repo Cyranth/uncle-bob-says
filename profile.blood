@@ -2,62 +2,128 @@ namespace uncle_bob_says
 
 pub struct LanguageProfile {
     name: str,
-    /// Includes the leading dot (such as ".js") because profile_for_path matches with ends_with; without the dot, "myjs" would falsely match "js".
-    extension: str,
+    /// Includes the leading dot (such as ".js") because matching uses ends_with; without the dot, "myjs" would falsely match "js".
+    extensions: Vec<str>,
     line_comment: str,
     function_starters: Vec<str>,
     declaration_prefixes: Vec<str>,
     /// Type token matched after ":" ("bool" or "boolean"); "" for JavaScript, whose parameters have no type annotations, turns off boolean flag checks.
     boolean_type: str,
+    /// Suffix patterns used to recognise test files for this language so fixtures are not scanned as production code.
+    test_suffixes: Vec<str>,
+    /// Directory names used to recognise test trees for this language (for example "__tests__").
+    test_dir_names: Vec<str>,
+}
+
+fn blood_extensions() -> Vec<str> {
+    let values = Vec.new<str>()
+    values.push(".blood")
+    values
+}
+
+fn js_ts_extensions(primary: str, secondary: str) -> Vec<str> {
+    let values = Vec.new<str>()
+    values.push(primary.clone())
+    values.push(secondary.clone())
+    values
+}
+
+fn blood_starters() -> Vec<str> {
+    let values = Vec.new<str>()
+    values.push("fn ")
+    values
+}
+
+fn js_ts_starters() -> Vec<str> {
+    let values = Vec.new<str>()
+    values.push("function ")
+    values
+}
+
+fn blood_prefixes() -> Vec<str> {
+    let values = Vec.new<str>()
+    values.push("pub ")
+    values.push("priv ")
+    values
+}
+
+fn js_ts_prefixes() -> Vec<str> {
+    let values = Vec.new<str>()
+    values.push("export ")
+    values.push("default ")
+    values.push("async ")
+    values
+}
+
+fn blood_test_suffixes() -> Vec<str> {
+    let values = Vec.new<str>()
+    values.push("_tests.blood")
+    values
+}
+
+fn js_ts_test_suffixes(ext_a: str, ext_b: str) -> Vec<str> {
+    let values = Vec.new<str>()
+    let test_a = ".test"
+    test_a.push(ext_a)
+    let test_b = ".test"
+    test_b.push(ext_b)
+    let spec_a = ".spec"
+    spec_a.push(ext_a)
+    let spec_b = ".spec"
+    spec_b.push(ext_b)
+    values.push(test_a)
+    values.push(test_b)
+    values.push(spec_a)
+    values.push(spec_b)
+    values
+}
+
+fn no_test_dir_names() -> Vec<str> {
+    Vec.new<str>()
+}
+
+fn js_ts_test_dir_names() -> Vec<str> {
+    let values = Vec.new<str>()
+    values.push("__tests__")
+    values
 }
 
 pub fn blood_profile() -> LanguageProfile {
-    let starters = Vec.new<str>()
-    starters.push("fn ")
-    let prefixes = Vec.new<str>()
-    prefixes.push("pub ")
-    prefixes.push("priv ")
     LanguageProfile {
         name: "Blood",
-        extension: ".blood",
+        extensions: blood_extensions(),
         line_comment: "//",
-        function_starters: starters,
-        declaration_prefixes: prefixes,
+        function_starters: blood_starters(),
+        declaration_prefixes: blood_prefixes(),
         boolean_type: "bool",
+        test_suffixes: blood_test_suffixes(),
+        test_dir_names: no_test_dir_names(),
     }
 }
 
 pub fn javascript_profile() -> LanguageProfile {
-    let starters = Vec.new<str>()
-    starters.push("function ")
-    let prefixes = Vec.new<str>()
-    prefixes.push("export ")
-    prefixes.push("default ")
-    prefixes.push("async ")
     LanguageProfile {
         name: "JavaScript",
-        extension: ".js",
+        extensions: js_ts_extensions(".js", ".jsx"),
         line_comment: "//",
-        function_starters: starters,
-        declaration_prefixes: prefixes,
+        function_starters: js_ts_starters(),
+        declaration_prefixes: js_ts_prefixes(),
         boolean_type: "",
+        test_suffixes: js_ts_test_suffixes(".js", ".jsx"),
+        test_dir_names: js_ts_test_dir_names(),
     }
 }
 
 pub fn typescript_profile() -> LanguageProfile {
-    let starters = Vec.new<str>()
-    starters.push("function ")
-    let prefixes = Vec.new<str>()
-    prefixes.push("export ")
-    prefixes.push("default ")
-    prefixes.push("async ")
     LanguageProfile {
         name: "TypeScript",
-        extension: ".ts",
+        extensions: js_ts_extensions(".ts", ".tsx"),
         line_comment: "//",
-        function_starters: starters,
-        declaration_prefixes: prefixes,
+        function_starters: js_ts_starters(),
+        declaration_prefixes: js_ts_prefixes(),
         boolean_type: "boolean",
+        test_suffixes: js_ts_test_suffixes(".ts", ".tsx"),
+        test_dir_names: js_ts_test_dir_names(),
     }
 }
 
@@ -72,12 +138,21 @@ pub fn builtin_profiles() -> Vec<LanguageProfile> {
 pub fn profile_for_path(path: str) -> Option<LanguageProfile> {
     let profiles = builtin_profiles()
     for i in 0..profiles.len() {
-        let profile = profiles[i].clone()
-        if path.ends_with(profile.extension) {
-            return .Some(profile)
+        if path_matches_extensions(path, profiles[i].clone()) {
+            return .Some(profiles[i].clone())
         }
     }
     .None
+}
+
+pub fn path_matches_extensions(path: str, profile: LanguageProfile) -> bool {
+    let extensions = profile.extensions
+    for i in 0..extensions.len() {
+        if path.ends_with(extensions[i]) {
+            return true
+        }
+    }
+    false
 }
 
 /// Excludes Git data (.git), downloaded npm packages (node_modules), and Blood build/store output (.blood) so only authored source is scanned.
@@ -85,10 +160,76 @@ pub fn is_skipped_dir(name: str) -> bool {
     if name == ".git" { return true }
     if name == "node_modules" { return true }
     if name == ".blood" { return true }
+    is_test_dir_name(name)
+}
+
+/// Test directory names come from language profiles so adding a language does not require a core change here.
+pub fn is_test_dir_name(name: str) -> bool {
+    let profiles = builtin_profiles()
+    for i in 0..profiles.len() {
+        let profile = profiles[i].clone()
+        if profile_has_test_dir_name(name, profile) {
+            return true
+        }
+    }
     false
 }
 
-/// Test suites hold deliberately bad fixtures, so scanning them would report intentional test data as findings.
+pub fn profile_has_test_dir_name(name: str, profile: LanguageProfile) -> bool {
+    let names = profile.test_dir_names
+    for i in 0..names.len() {
+        if name == names[i] {
+            return true
+        }
+    }
+    false
+}
+
+/// Test files hold deliberately bad fixtures or framework-owned tests, so scanning them would report intentional data as findings.
 pub fn is_test_fixture(path: str) -> bool {
-    path.ends_with("_tests.blood")
+    let profiles = builtin_profiles()
+    for i in 0..profiles.len() {
+        let profile = profiles[i].clone()
+        if profile_matches_test_fixture(path, profile) {
+            return true
+        }
+    }
+    false
+}
+
+pub fn profile_matches_test_fixture(path: str, profile: LanguageProfile) -> bool {
+    if has_test_suffix(path, profile.test_suffixes) { return true }
+    has_test_dir_segment(path, profile.test_dir_names)
+}
+
+pub fn has_test_suffix(path: str, suffixes: Vec<str>) -> bool {
+    for i in 0..suffixes.len() {
+        if path.ends_with(suffixes[i]) {
+            return true
+        }
+    }
+    false
+}
+
+pub fn has_test_dir_segment(path: str, names: Vec<str>) -> bool {
+    for i in 0..names.len() {
+        if path_contains_dir_segment(path, names[i]) {
+            return true
+        }
+    }
+    false
+}
+
+/// Matches a directory name as a path segment so "not__tests__" does not match "__tests__".
+pub fn path_contains_dir_segment(path: str, name: str) -> bool {
+    let marker = "/"
+    marker.push(name)
+    marker.push("/")
+    if path.contains(marker) { return true }
+    let suffix = "/"
+    suffix.push(name)
+    if path.ends_with(suffix) { return true }
+    let prefix = name.clone()
+    prefix.push("/")
+    path.starts_with(prefix)
 }
