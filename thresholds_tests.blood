@@ -15,3 +15,7 @@ test "nesting limit is Uncle Bob default" {
 test "argument limit is Uncle Bob default" {
     assert max_parameters() == 3
 }
+
+test "duplication minimum block size is six normalized lines" {
+    assert min_duplication_lines() == 6
+}

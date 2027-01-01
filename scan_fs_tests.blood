@@ -20,6 +20,20 @@ test "scan_path walks subdirectories and skips ignored folders" {
     }
 }
 
+test "scan_path reports files in sorted path order independent of creation order" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj/sub")?
+        std.sys.write_text("/proj/z.blood", "fn z(a: bool) {\n  a\n}\n")?
+        std.sys.write_text("/proj/sub/m.blood", "fn m(a: bool) {\n  a\n}\n")?
+        std.sys.write_text("/proj/a.blood", "fn a(a: bool) {\n  a\n}\n")?
+        let vs = scan_path("/proj")?
+        assert vs.len() == 3
+        assert vs[0].file == "/proj/a.blood"
+        assert vs[1].file == "/proj/sub/m.blood"
+        assert vs[2].file == "/proj/z.blood"
+    }
+}
+
 test "scan_path scans jsx and tsx source files" {
     provide { std.sys.MemFs } {
         std.sys.Fs.make_dir_all("/proj/src")?

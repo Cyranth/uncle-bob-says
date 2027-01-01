@@ -1,0 +1,59 @@
+namespace uncle_bob_says
+
+fn msg_sig_lines(count: u64) -> Vec<SigLine> {
+    let lines = Vec.new<SigLine>()
+    for i in 1..=count {
+        lines.push(SigLine { norm: std.text.show<u64>(i), line: i, meaningful: 1 })
+    }
+    lines
+}
+
+test "duplication_message names other locations and omits anchor" {
+    let paths = Vec.new<str>()
+    paths.push("a.blood")
+    paths.push("b.blood")
+    let files = Vec.new<Vec<SigLine>>()
+    files.push(msg_sig_lines(6))
+    files.push(msg_sig_lines(6))
+    let ctx = DupContext {
+        paths: move paths,
+        files: move files,
+        index: WindowIndex { entries: Map.new<str, Vec<DupOcc>>(), min_lines: 6 },
+        min_lines: 6,
+    }
+    let occs = Vec.new<DupOcc>()
+    occs.push(DupOcc { file_idx: 0, sig_idx: 0, line: 1 })
+    occs.push(DupOcc { file_idx: 1, sig_idx: 0, line: 1 })
+    let summary = MatchSummary {
+        span: SeenRange { file_idx: 0, start: 0, end: 5 },
+        match_len: 6,
+        occs: move occs,
+    }
+    let msg = duplication_message(ctx, summary)
+    assert msg == "duplicated block of 6 lines also appears at b.blood:1"
+}
+
+test "duplication_message omits offsets contained in the anchor copy" {
+    let paths = Vec.new<str>()
+    paths.push("a.blood")
+    let files = Vec.new<Vec<SigLine>>()
+    files.push(msg_sig_lines(8))
+    let ctx = DupContext {
+        paths: move paths,
+        files: move files,
+        index: WindowIndex { entries: Map.new<str, Vec<DupOcc>>(), min_lines: 6 },
+        min_lines: 6,
+    }
+    let occs = Vec.new<DupOcc>()
+    occs.push(DupOcc { file_idx: 0, sig_idx: 0, line: 1 })
+    occs.push(DupOcc { file_idx: 0, sig_idx: 2, line: 3 })
+    occs.push(DupOcc { file_idx: 0, sig_idx: 6, line: 7 })
+    let summary = MatchSummary {
+        span: SeenRange { file_idx: 0, start: 0, end: 5 },
+        match_len: 6,
+        occs: move occs,
+    }
+    let msg = duplication_message(ctx, summary)
+    assert msg.contains("a.blood:7")
+    assert msg.contains("a.blood:3") == false
+}

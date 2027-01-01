@@ -6,9 +6,9 @@ JavaScript, and TypeScript (including `.jsx` and `.tsx`) with text/token
 heuristics and declarative per-language profiles, flags suspects, and returns an
 exit code for CI. Findings are suspects; a human makes the final semantic call.
 
-## Status: scanner core and first four checks
+## Status: scanner core and six checks
 
-The Blood package, language-agnostic scanner, per-language profiles, four
+The Blood package, language-agnostic scanner, per-language profiles, six
 checks, and unit test suites are implemented. Score trends across commits and
 configuration files are not implemented yet (see [docs/spec.md](docs/spec.md)
 and [AGENTS.md](AGENTS.md) for design and review rules).
@@ -69,16 +69,27 @@ Thresholds are Uncle Bob / Clean Code defaults defined as named constants in
 | Deep nesting | Clean Code | Brace/block depth over 3 inside a function |
 | Too many arguments | Clean Code | More than 3 parameters |
 | Flag arguments | Clean Code | Any boolean-typed parameter (`bool` / `boolean`) |
+| Duplication | DRY | 6 or more consecutive normalized code lines repeated within or across files |
 
 Language syntax (comment prefix, function-declaration starters and prefixes,
 boolean type token) is declarative in `profile.blood`. Adding a language means
 adding a profile; adding a check means adding a rule, not rewriting the scanner.
 
+Duplication is a text heuristic, not a parser: it trims leading and trailing
+whitespace, skips blank and comment-only lines, and hashes 6-line windows
+across the scanned files. Windows with fewer than 24 ASCII identifier
+characters (`A-Z`, `a-z`, `0-9`, `_`) in total (average under 4 per line) are
+skipped so runs of braces, punctuation, and short tokens stay quiet. Each
+duplicated block is reported once under `DRY` at its first occurrence in sorted
+`(path, line)` order, naming the other `path:line` locations. Renamed variables
+are not detected (see [docs/spec.md](docs/spec.md) for the full rules and
+limits).
+
 ## Planned checks
 
-Further checks in `docs/spec.md` (duplication, fan-out, comment ratio, TODO age,
-naming smells, missing tests, missing documentation) and a per-commit score
-trend remain planned.
+Further checks in `docs/spec.md` (fan-out, comment ratio, TODO age, naming
+smells, missing tests, missing documentation) and a per-commit score trend
+remain planned.
 
 ## Contributing
 

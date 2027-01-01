@@ -16,3 +16,8 @@ pub fn max_nesting_depth() -> u64 {
 pub fn max_parameters() -> u64 {
     3
 }
+
+/// Minimum consecutive normalized lines that count as a duplicated block; small enough to catch copy-paste, large enough to avoid incidental matches.
+pub fn min_duplication_lines() -> u64 {
+    6
+}

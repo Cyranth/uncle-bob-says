@@ -1,0 +1,253 @@
+namespace uncle_bob_says
+
+fn dup_lines(prefix: str) -> str {
+    let text = ""
+    for i in 0..10 {
+        text.push("  let ")
+        text.push(prefix)
+        text.push(std.text.show<u64>(i))
+        text.push(" = ")
+        text.push(std.text.show<u64>(i * 3))
+        text.push("\n")
+    }
+    text
+}
+
+fn dup_file(prefix: str, tail: str) -> str {
+    let text = ""
+    text.push("fn fn_")
+    text.push(prefix)
+    text.push("_")
+    text.push(tail)
+    text.push("() {\n")
+    text.push(dup_lines(prefix))
+    text.push("  ")
+    text.push(tail)
+    text.push("\n}\n")
+    text
+}
+
+fn dup_count(vs: Vec<Violation>) -> u64 {
+    let count: u64 = 0
+    for i in 0..vs.len() {
+        if vs[i].principle == "DRY" {
+            if vs[i].message.contains("duplicated block") {
+                count = count + 1
+            }
+        }
+    }
+    count
+}
+
+fn find_dup(vs: Vec<Violation>) -> Violation {
+    for i in 0..vs.len() {
+        if vs[i].principle == "DRY" { return vs[i].clone() }
+    }
+    make_warning("", 0, Reason { principle: "", message: "" })
+}
+
+test "duplication flags a repeated block across two files anchored at the first copy" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj")?
+        std.sys.write_text("/proj/a.blood", dup_file("x", "x0"))?
+        std.sys.write_text("/proj/b.blood", dup_file("x", "x1"))?
+        let vs = scan_path("/proj")?
+        assert dup_count(vs) == 1
+        let v = find_dup(vs)
+        assert v.file == "/proj/a.blood"
+        assert v.line == 2
+        assert v.principle == "DRY"
+        assert v.severity == "warning"
+        assert v.message.contains("/proj/b.blood:2")
+    }
+}
+
+test "duplication flags a repeated block within one file once" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj")?
+        let text = dup_file("x", "x0")
+        text.push("\nfn other() {\n")
+        text.push(dup_lines("x"))
+        text.push("  9\n}\n")
+        std.sys.write_text("/proj/a.blood", text)?
+        let vs = scan_path("/proj")?
+        assert dup_count(vs) == 1
+        let v = find_dup(vs)
+        assert v.file == "/proj/a.blood"
+        assert v.line == 2
+        assert v.message.contains("/proj/a.blood:16")
+    }
+}
+
+test "duplication stays quiet for similar but not identical code" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj")?
+        std.sys.write_text("/proj/a.blood", dup_file("x", "x0"))?
+        let b = dup_file("x", "x1").replace("let x5 = 15", "let x5 = 99")
+        std.sys.write_text("/proj/b.blood", b)?
+        let vs = scan_path("/proj")?
+        assert dup_count(vs) == 0
+    }
+}
+
+test "duplication stays quiet at five shared lines" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj")?
+        let a = "fn a() {\n  let a1 = 1\n  let a2 = 2\n  let a3 = 3\n  let a4 = 4\n  let a5 = 5\n  a1\n}\n"
+        let b = "fn b() {\n  let a1 = 1\n  let a2 = 2\n  let a3 = 3\n  let a4 = 4\n  let a5 = 5\n  a5\n}\n"
+        std.sys.write_text("/proj/a.blood", a)?
+        std.sys.write_text("/proj/b.blood", b)?
+        let vs = scan_path("/proj")?
+        assert dup_count(vs) == 0
+    }
+}
+
+test "duplication flags exactly the minimum block size" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj")?
+        let a = "fn a() {\n  let a1 = 1\n  let a2 = 2\n  let a3 = 3\n  let a4 = 4\n  let a5 = 5\n  let a6 = 6\n  a1\n}\n"
+        let b = "fn b() {\n  let a1 = 1\n  let a2 = 2\n  let a3 = 3\n  let a4 = 4\n  let a5 = 5\n  let a6 = 6\n  a9\n}\n"
+        std.sys.write_text("/proj/a.blood", a)?
+        std.sys.write_text("/proj/b.blood", b)?
+        let vs = scan_path("/proj")?
+        assert dup_count(vs) == 1
+        assert find_dup(vs).message.contains("6 lines")
+    }
+}
+
+test "duplication reports a longer block once rather than per offset" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj")?
+        std.sys.write_text("/proj/a.blood", dup_file("x", "x0"))?
+        std.sys.write_text("/proj/b.blood", dup_file("x", "x1"))?
+        let vs = scan_path("/proj")?
+        assert dup_count(vs) == 1
+        assert find_dup(vs).message.contains("10 lines")
+    }
+}
+
+test "duplication ignores blank and comment differences" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj")?
+        std.sys.write_text("/proj/a.blood", dup_file("x", "x0"))?
+        let b = dup_file("x", "x1").replace("  let x3 = 9\n", "\n  // comment between lines\n  let x3 = 9\n\n")
+        std.sys.write_text("/proj/b.blood", b)?
+        let vs = scan_path("/proj")?
+        assert dup_count(vs) == 1
+        assert find_dup(vs).message.contains("/proj/b.blood:2")
+    }
+}
+
+test "duplication across three files is reported once with all extra locations" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj")?
+        std.sys.write_text("/proj/a.blood", dup_file("x", "x0"))?
+        std.sys.write_text("/proj/b.blood", dup_file("x", "x1"))?
+        std.sys.write_text("/proj/c.blood", dup_file("x", "x2"))?
+        let vs = scan_path("/proj")?
+        assert dup_count(vs) == 1
+        let msg = find_dup(vs).message
+        assert msg.contains("/proj/b.blood:2")
+        assert msg.contains("/proj/c.blood:2")
+    }
+}
+
+test "duplication stays quiet on repeated closing braces and punctuation" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj")?
+        let text = "fn a() {\n  if true {\n    if true {\n"
+        for i in 0..10 {
+            text.push("}\n")
+        }
+        std.sys.write_text("/proj/a.blood", text)?
+        std.sys.write_text("/proj/b.blood", text)?
+        let vs = scan_path("/proj")?
+        assert dup_count(vs) == 0
+    }
+}
+
+test "duplication skips test files in the scanned set" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj")?
+        std.sys.write_text("/proj/a_tests.blood", dup_file("x", "x0"))?
+        std.sys.write_text("/proj/b_tests.blood", dup_file("x", "x1"))?
+        std.sys.write_text("/proj/c.test.ts", dup_file("x", "x2"))?
+        let vs = scan_path("/proj")?
+        assert dup_count(vs) == 0
+    }
+}
+
+test "duplication does not detect renamed variables" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj")?
+        std.sys.write_text("/proj/a.blood", dup_file("x", "x0"))?
+        std.sys.write_text("/proj/b.blood", dup_file("y", "y0"))?
+        let vs = scan_path("/proj")?
+        assert dup_count(vs) == 0
+    }
+}
+
+fn collect_dup_in_order(paths: Vec<str>) -> Vec<Violation> {
+    let sources = Vec.new<SourceFile>()
+    let index: u64 = 0
+    for p in paths {
+        sources.push(SourceFile { path: p.clone(), text: dup_file("x", std.text.show<u64>(index)), profile: blood_profile() })
+        index = index + 1
+    }
+    let out = Vec.new<Violation>()
+    collect_duplication_violations(move sources, mut out)
+    out
+}
+
+test "duplication anchor and extra locations do not depend on source order" {
+    let ordered_paths = Vec.new<str>()
+    ordered_paths.push("/proj/a.blood")
+    ordered_paths.push("/proj/b.blood")
+    ordered_paths.push("/proj/c.blood")
+    let rotated = Vec.new<str>()
+    rotated.push("/proj/c.blood")
+    rotated.push("/proj/a.blood")
+    rotated.push("/proj/b.blood")
+    let reversed = Vec.new<str>()
+    reversed.push("/proj/c.blood")
+    reversed.push("/proj/b.blood")
+    reversed.push("/proj/a.blood")
+
+    let ordered = collect_dup_in_order(ordered_paths)
+    let shuffled = collect_dup_in_order(rotated)
+    let backwards = collect_dup_in_order(reversed)
+    assert ordered.len() == 1
+    assert shuffled.len() == 1
+    assert backwards.len() == 1
+    assert shuffled[0].file == "/proj/a.blood"
+    assert shuffled[0].line == 2
+    assert format_violation(shuffled[0]) == format_violation(ordered[0])
+    assert format_violation(backwards[0]) == format_violation(ordered[0])
+    assert ordered[0].message == "duplicated block of 10 lines also appears at /proj/b.blood:2, /proj/c.blood:2"
+}
+
+test "duplication stays quiet on mostly punctuation windows" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj")?
+        let text = "fn f(a: u64) {\n  match a {\n"
+        for i in 0..10 {
+            text.push("    });\n    },\n")
+        }
+        std.sys.write_text("/proj/a.blood", text)?
+        std.sys.write_text("/proj/b.blood", text)?
+        let vs = scan_path("/proj")?
+        assert dup_count(vs) == 0
+    }
+}
+
+test "duplication works across javascript files" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj")?
+        let js_a = "function a() {\n  const a1 = 1;\n  const a2 = 2;\n  const a3 = 3;\n  const a4 = 4;\n  const a5 = 5;\n  const a6 = 6;\n  return a1;\n}\n"
+        let js_b = js_a.replace("function a()", "function b()").replace("return a1;", "return a6;")
+        std.sys.write_text("/proj/a.js", js_a)?
+        std.sys.write_text("/proj/b.js", js_b)?
+        let vs = scan_path("/proj")?
+        assert dup_count(vs) == 1
+    }
+}

@@ -1,0 +1,48 @@
+namespace uncle_bob_says
+
+pub fn duplication_message(ctx: DupContext, summary: MatchSummary) -> str {
+    let msg = "duplicated block of "
+    msg.push(std.text.show<u64>(summary.match_len))
+    msg.push(" lines also appears at ")
+    msg.push(other_locations(ctx, summary))
+    msg
+}
+
+fn other_locations(ctx: DupContext, summary: MatchSummary) -> str {
+    let out = ""
+    let first = true
+    for i in 0..summary.occs.len() {
+        let occ = summary.occs[i]
+        if should_skip_occ(occ, summary.span) { continue }
+        if first == false { out.push(", ") }
+        out.push(location_text(ctx, occ))
+        first = false
+    }
+    if first { return "(same file)" }
+    out
+}
+
+fn should_skip_occ(occ: DupOcc, span: SeenRange) -> bool {
+    if is_same_occ(occ, span.file_idx, span.start) { return true }
+    is_contained_occ(occ, span)
+}
+
+fn is_same_occ(occ: DupOcc, file_idx: u64, sig_idx: u64) -> bool {
+    if occ.file_idx != file_idx { return false }
+    occ.sig_idx == sig_idx
+}
+
+/// Omits extra offsets of the same copy inside the reported block so a 3+ times repeated block lists one line per copy.
+fn is_contained_occ(occ: DupOcc, span: SeenRange) -> bool {
+    if occ.file_idx != span.file_idx { return false }
+    if occ.sig_idx <= span.start { return false }
+    occ.sig_idx <= span.end
+}
+
+fn location_text(ctx: DupContext, occ: DupOcc) -> str {
+    let line = std.text.show<u64>(ctx.files[occ.file_idx][occ.sig_idx].line)
+    let out = ctx.paths[occ.file_idx].clone()
+    out.push(":")
+    out.push(line)
+    out
+}

@@ -1,0 +1,74 @@
+namespace uncle_bob_says
+
+pub fn is_anchor_occ(occs: Vec<DupOcc>, pos: SigPos) -> bool {
+    let first = first_occ(occs)
+    if first.file_idx != pos.file_idx { return false }
+    first.sig_idx == pos.sig_idx
+}
+
+/// Picks the earliest (file index, line index) position so every window of one duplicated block agrees on the anchor; callers sort files by path first.
+pub fn first_occ(occs: Vec<DupOcc>) -> DupOcc {
+    let best = occs[0]
+    for i in 1..occs.len() {
+        let occ = occs[i]
+        if occ_is_before(occ, best) {
+            best = occ
+        }
+    }
+    best
+}
+
+fn occ_is_before(left: DupOcc, right: DupOcc) -> bool {
+    if left.file_idx < right.file_idx { return true }
+    if left.file_idx > right.file_idx { return false }
+    left.sig_idx < right.sig_idx
+}
+
+pub fn range_seen(ranges: Vec<SeenRange>, span: SeenRange) -> bool {
+    for i in 0..ranges.len() {
+        let r = ranges[i]
+        if range_blocks(r, span) { return true }
+    }
+    false
+}
+
+fn range_blocks(r: SeenRange, span: SeenRange) -> bool {
+    if r.file_idx != span.file_idx { return false }
+    ranges_overlap(r, span)
+}
+
+fn ranges_overlap(a: SeenRange, b: SeenRange) -> bool {
+    if a.end < b.start { return false }
+    if b.end < a.start { return false }
+    true
+}
+
+/// Extends the minimal window forward while every occurrence still matches, collapsing overlapping offsets into one maximal block.
+pub fn extend_match_len(files: Vec<Vec<SigLine>>, occs: Vec<DupOcc>, min_lines: u64) -> u64 {
+    let len = min_lines
+    loop (extra: u64 = 0) {
+        let next = min_lines + extra
+        if can_extend(files, occs, next) == false { break len }
+        len = next + 1
+        continue(extra + 1)
+    }
+}
+
+fn can_extend(files: Vec<Vec<SigLine>>, occs: Vec<DupOcc>, offset: u64) -> bool {
+    let first = occs[0]
+    let first_lines = files[first.file_idx]
+    let first_pos = first.sig_idx + offset
+    if first_pos >= first_lines.len() { return false }
+    for i in 1..occs.len() {
+        let other = occs[i]
+        let pos = SigPos { file_idx: other.file_idx, sig_idx: other.sig_idx + offset }
+        if occ_matches(files, pos, first_lines[first_pos].norm) == false { return false }
+    }
+    true
+}
+
+fn occ_matches(files: Vec<Vec<SigLine>>, pos: SigPos, needle: str) -> bool {
+    let lines = files[pos.file_idx]
+    if pos.sig_idx >= lines.len() { return false }
+    lines[pos.sig_idx].norm == needle
+}
