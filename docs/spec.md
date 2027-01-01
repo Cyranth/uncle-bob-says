@@ -1,8 +1,9 @@
 # Uncle Bob Says — v0 Specification
 
 Status: v0 in progress. The language-agnostic scanner, three language profiles,
-and the first four checks are implemented; scoring, trend reporting, and the
-remaining checks below are still planned.
+and six checks (oversized functions, oversized modules, deep nesting, too many
+arguments, flag arguments, and duplication) are implemented; scoring, trend
+reporting, and the remaining checks below are still planned.
 
 ## Purpose
 
@@ -29,7 +30,7 @@ Each violation cites the principle it is associated with and a location.
 
 | Check | Status | Principle | Heuristic |
 | --- | --- | --- | --- |
-| Duplication | Planned | DRY | Repeated normalized token windows across or within files |
+| Duplication | Implemented | DRY | 6 or more consecutive normalized code lines repeated within or across files |
 | Oversized functions | Implemented | SRP / Clean Code | Function body length over 20 lines |
 | Oversized modules | Implemented | SRP | More than 300 code lines (blanks and comments excluded) |
 | Deep nesting | Implemented | Clean Code | Maximum brace/block nesting depth over 3 in a function |
@@ -42,14 +43,56 @@ Each violation cites the principle it is associated with and a location.
 | Missing unit tests | Planned | Clean Code | Source files/modules with no corresponding unit tests |
 | Missing documentation | Planned | Clean Code | Public functionality lacking documentation that explains why, a constraint, or non-obvious behaviour (not a name restatement) |
 
+### Duplication (DRY) rules and limits
+
+- **Text heuristic, not parsing:** lines are compared as normalized text, with
+  no syntax tree or type model. Lines are trimmed with `trim_line` in
+  `text.blood` (spaces and tabs on the left; spaces, tabs, and carriage returns
+  on the right); blank lines and lines starting with the profile's line-comment
+  prefix (`//` for all three profiles) are skipped, so blank or comment lines
+  between code lines do not break a block. Inline or block comments on a code
+  line remain part of that line's text.
+- **Window size and matching:** windows are `min_duplication_lines()` = 6
+  consecutive normalized lines. A 6-line window key (the six lines joined by
+  newlines) is hashed in a single map across all scanned source files of all
+  supported languages, so windows match within one file and across files
+  (including across languages) without comparing every pair of files line by
+  line. Test files and skipped directories are excluded as for other checks.
+- **Noise rule (exact):** a 6-line window is skipped as trivial when the six
+  lines contain **fewer than 24 ASCII identifier characters** (`A-Z`, `a-z`,
+  `0-9`, `_`) in total — an average of fewer than 4 per line. Runs of closing
+  braces, punctuation, or short tokens below this average never start a
+  finding. Once a non-trivial window matches, the block extends forward for as
+  long as all copies of that window match the next normalized line (so trailing
+  shared lines such as `}` can be included in the reported length).
+- **Collapse, anchor, and format:** each reported block produces one violation
+  under principle `DRY` with severity `warning` in the standard format, e.g.
+  `path/to/a.blood:12 [warning] DRY: duplicated block of 8 lines also appears at path/to/b.blood:4, path/to/c.blood:9`.
+  The anchor is the first occurrence in sorted `(path, line)` order. Candidate
+  windows in that file whose 6-line range overlaps an already reported span
+  there are suppressed rather than reported per offset. A block repeated 3 or
+  more times is one finding listing all extra locations; extra offsets falling
+  inside the anchor's own reported span are omitted from the location list.
+  Duplication findings affect the exit status exactly like other checks (`1` if
+  any finding exists, `0` if clean).
+- **Determinism:** `scan_dir` sorts directory entries before recursing and the
+  duplication pass sorts source files by path before indexing, so the anchor
+  choice, the order of extra locations in the message, and finding order do not
+  depend on filesystem walk order.
+- **Limits:** matching is exact after line normalization. Renamed variables or
+  functions, changed literals, or reordered tokens within a line are not
+  detected. Token-aware or syntax-aware matching that tolerates identifier
+  renaming would be a later refinement, if ever; v0 deliberately stays a fast
+  text heuristic.
+
 ## Thresholds decision
 
 Thresholds are settled for v0: **classic Uncle Bob / Clean Code defaults**,
 defined as named constants in one place (`thresholds.blood`): 20 function
-lines, 300 module code lines, nesting depth 3, and 3 parameters; boolean flag
-arguments are always violations. A configuration file to override defaults is
-deferred to **issue #10**. The codebase is expected to pass its own checks
-without weakening these thresholds.
+lines, 300 module code lines, nesting depth 3, 3 parameters, and 6 normalized
+lines for a duplicated block; boolean flag arguments are always violations. A
+configuration file to override defaults is deferred to **issue #10**. The
+codebase is expected to pass its own checks without weakening these thresholds.
 
 Test files are excluded from scans: they hold deliberately bad fixtures or
 framework-owned tests, so scanning them would report intentional data as
@@ -88,9 +131,8 @@ findings. Blood: `*_tests.blood`. JS/TS: `.test.js`, `.test.jsx`, `.test.ts`,
    overrides, per-language overrides).
 4. Concrete numbers for the remaining planned checks: maximum fan-out /
    imports per module, acceptable comment ratio, TODO age thresholds for
-   warning vs error, naming patterns allowed per language profile, what counts
-   as a corresponding unit test or useful documentation (not a name
-   restatement), and minimum token-window
-   length for duplication.
+   warning vs error, naming patterns allowed per language profile, and what
+   counts as a corresponding unit test or useful documentation (not a name
+   restatement).
 5. Whether test files should be scanned with looser thresholds instead of being
    excluded entirely (and which checks would apply).

@@ -1,0 +1,223 @@
+namespace uncle_bob_says
+
+priv struct SigLine {
+    norm: str,
+    line: u64,
+    meaningful: u64,
+}
+
+priv struct RawLine {
+    text: str,
+    number: u64,
+}
+
+@derive(Copy)
+priv struct DupOcc {
+    file_idx: u64,
+    sig_idx: u64,
+    line: u64,
+}
+
+@derive(Copy)
+priv struct SigPos {
+    file_idx: u64,
+    sig_idx: u64,
+}
+
+priv struct WindowIndex {
+    entries: Map<str, Vec<DupOcc>>,
+    min_lines: u64,
+}
+
+priv struct DupContext {
+    paths: Vec<str>,
+    files: Vec<Vec<SigLine>>,
+    index: WindowIndex,
+    min_lines: u64,
+}
+
+@derive(Copy)
+priv struct SeenRange {
+    file_idx: u64,
+    start: u64,
+    end: u64,
+}
+
+priv struct DupState {
+    seen: Vec<SeenRange>,
+    out: Vec<Violation>,
+}
+
+priv struct OccInsert {
+    key: str,
+    occ: DupOcc,
+}
+
+priv struct MatchSummary {
+    span: SeenRange,
+    match_len: u64,
+    occs: Vec<DupOcc>,
+}
+
+priv struct OccMatchReq {
+    occ: DupOcc,
+    offset: u64,
+    needle: str,
+}
+
+priv struct WindowMatch {
+    occs: Vec<DupOcc>,
+    pos: SigPos,
+}
+
+/// Sorts sources by path internally so the anchor, extra locations, and finding order never depend on filesystem walk order.
+pub fn collect_duplication_violations(move sources: Vec<SourceFile>, mut out: Vec<Violation>) {
+    sources.sort_by_key { source => source.path.clone() }
+    let ctx = build_dup_context(sources)
+    if ctx.files.len() == 0 { return }
+    let state = DupState { seen: Vec.new<SeenRange>(), out: Vec.new<Violation>() }
+    emit_all_duplications(ctx, mut state)
+    append_violations(state.out, mut out)
+}
+
+fn build_dup_context(sources: Vec<SourceFile>) -> DupContext {
+    let paths = Vec.new<str>()
+    for source in sources {
+        paths.push(source.path.clone())
+    }
+    let files = build_sig_files(sources)
+    let min_lines = min_duplication_lines()
+    let index = build_window_index(files, min_lines)
+    DupContext { paths: move paths, files: files, index: index, min_lines: min_lines }
+}
+
+fn build_sig_files(sources: Vec<SourceFile>) -> Vec<Vec<SigLine>> {
+    let files = Vec.new<Vec<SigLine>>()
+    for source in sources {
+        files.push(sig_lines_for_source(source))
+    }
+    files
+}
+
+fn sig_lines_for_source(source: SourceFile) -> Vec<SigLine> {
+    let lines = source.text.lines()
+    let out = Vec.new<SigLine>()
+    let line_no: u64 = 0
+    for raw in move lines {
+        line_no = line_no + 1
+        push_code_line(RawLine { text: raw, number: line_no }, source.profile.line_comment, mut out)
+    }
+    out
+}
+
+fn push_code_line(raw: RawLine, comment: str, mut out: Vec<SigLine>) {
+    let trimmed = trim_line(raw.text)
+    if is_code_line(trimmed, comment) == false { return }
+    let meaningful = meaningful_char_count(trimmed)
+    let norm = trimmed.clone()
+    out.push(SigLine { norm: move norm, line: raw.number, meaningful: meaningful })
+}
+
+fn meaningful_char_count(text: str) -> u64 {
+    let n = text.len()
+    let count: u64 = 0
+    for i in 0..n {
+        if is_ident_byte(text.byte(i)) {
+            count = count + 1
+        }
+    }
+    count
+}
+
+/// Skips windows with fewer than 4 identifier bytes per line on average so brace- or punctuation-only runs are not reported as duplication.
+fn window_is_trivial(lines: Vec<SigLine>, start: u64, size: u64) -> bool {
+    let meaningful: u64 = 0
+    let n = lines.len()
+    loop (idx: u64 = 0) {
+        if idx >= size { break }
+        let pos = start + idx
+        if pos >= n { break }
+        meaningful = meaningful + lines[pos].meaningful
+        continue(idx + 1)
+    }
+    meaningful < size * 4
+}
+
+fn window_key(lines: Vec<SigLine>, start: u64, size: u64) -> str {
+    let out = ""
+    loop (idx: u64 = 0) {
+        if idx >= size { break out }
+        if idx > 0 { out.push("\n") }
+        out.push(lines[start + idx].norm)
+        continue(idx + 1)
+    }
+}
+
+fn build_window_index(files: Vec<Vec<SigLine>>, min_lines: u64) -> WindowIndex {
+    let index = WindowIndex { entries: Map.new<str, Vec<DupOcc>>(), min_lines: min_lines }
+    for file_idx in 0..files.len() {
+        add_file_windows(files, file_idx, mut index)
+    }
+    index
+}
+
+fn add_file_windows(files: Vec<Vec<SigLine>>, file_idx: u64, mut index: WindowIndex) {
+    let lines = files[file_idx]
+    let n = lines.len()
+    if n < index.min_lines { return }
+    let last = n - index.min_lines
+    for sig_idx in 0..(last + 1) {
+        let occ = DupOcc { file_idx: file_idx, sig_idx: sig_idx, line: lines[sig_idx].line }
+        record_window(lines, occ, mut index)
+    }
+}
+
+fn record_window(lines: Vec<SigLine>, occ: DupOcc, mut index: WindowIndex) {
+    if window_is_trivial(lines, occ.sig_idx, index.min_lines) { return }
+    let key = window_key(lines, occ.sig_idx, index.min_lines)
+    insert_occ(mut index, move OccInsert { key: key, occ: occ })
+}
+
+fn insert_occ(mut index: WindowIndex, move ins: OccInsert) {
+    index.entries.push_entry(move ins.key, ins.occ)
+}
+
+fn emit_all_duplications(ctx: DupContext, mut state: DupState) {
+    for file_idx in 0..ctx.files.len() {
+        emit_file_duplications(ctx, file_idx, mut state)
+    }
+}
+
+fn emit_file_duplications(ctx: DupContext, file_idx: u64, mut state: DupState) {
+    let lines = ctx.files[file_idx]
+    let n = lines.len()
+    if n < ctx.min_lines { return }
+    let last = n - ctx.min_lines
+    for sig_idx in 0..(last + 1) {
+        maybe_emit_window(ctx, SigPos { file_idx: file_idx, sig_idx: sig_idx }, mut state)
+    }
+}
+
+fn maybe_emit_window(ctx: DupContext, pos: SigPos, mut state: DupState) {
+    let lines = ctx.files[pos.file_idx]
+    if window_is_trivial(lines, pos.sig_idx, ctx.min_lines) { return }
+    let key = window_key(lines, pos.sig_idx, ctx.min_lines)
+    let .Some(occs) = ctx.index.entries.get_view(key) else { return }
+    if occs.len() < 2 { return }
+    if is_anchor_occ(occs, pos) == false { return }
+    let span = SeenRange { file_idx: pos.file_idx, start: pos.sig_idx, end: pos.sig_idx + ctx.min_lines - 1 }
+    if range_seen(state.seen, span) { return }
+    let found = WindowMatch { occs: occs.view_of().to_vec(), pos: pos }
+    emit_window_match(ctx, move found, mut state)
+}
+
+fn emit_window_match(ctx: DupContext, move found: WindowMatch, mut state: DupState) {
+    let pos = found.pos
+    let lines = ctx.files[pos.file_idx]
+    let match_len = extend_match_len(ctx.files, found.occs, ctx.min_lines)
+    let span = SeenRange { file_idx: pos.file_idx, start: pos.sig_idx, end: pos.sig_idx + match_len - 1 }
+    state.seen.push(span)
+    let summary = MatchSummary { span: span, match_len: match_len, occs: move found.occs }
+    let reason = Reason { principle: "DRY", message: duplication_message(ctx, summary) }
+    state.out.push(make_warning(ctx.paths[pos.file_idx], lines[pos.sig_idx].line, reason))
+}

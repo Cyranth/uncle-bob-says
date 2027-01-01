@@ -1,0 +1,56 @@
+namespace uncle_bob_says
+
+fn occ_at(file_idx: u64, sig_idx: u64) -> DupOcc {
+    DupOcc { file_idx: file_idx, sig_idx: sig_idx, line: sig_idx + 1 }
+}
+
+fn sig_lines_of(norms: Vec<str>) -> Vec<SigLine> {
+    let out = Vec.new<SigLine>()
+    let line_no: u64 = 0
+    for n in norms {
+        line_no = line_no + 1
+        out.push(SigLine { norm: n.clone(), line: line_no, meaningful: 6 })
+    }
+    out
+}
+
+test "first_occ picks earliest file then earliest index" {
+    let occs = Vec.new<DupOcc>()
+    occs.push(occ_at(1, 0))
+    occs.push(occ_at(0, 5))
+    occs.push(occ_at(0, 2))
+    let first = first_occ(occs)
+    assert first.file_idx == 0
+    assert first.sig_idx == 2
+}
+
+test "is_anchor_occ only accepts first copy" {
+    let occs = Vec.new<DupOcc>()
+    occs.push(occ_at(0, 3))
+    occs.push(occ_at(1, 0))
+    assert is_anchor_occ(occs, SigPos { file_idx: 0, sig_idx: 3 }) == true
+    assert is_anchor_occ(occs, SigPos { file_idx: 1, sig_idx: 0 }) == false
+}
+
+test "range_seen detects overlapping ranges on the same file only" {
+    let ranges = Vec.new<SeenRange>()
+    ranges.push(SeenRange { file_idx: 0, start: 2, end: 8 })
+    assert range_seen(ranges, SeenRange { file_idx: 0, start: 5, end: 10 }) == true
+    assert range_seen(ranges, SeenRange { file_idx: 0, start: 9, end: 12 }) == false
+    assert range_seen(ranges, SeenRange { file_idx: 1, start: 3, end: 5 }) == false
+}
+
+test "extend_match_len extends while every copy matches" {
+    let files = Vec.new<Vec<SigLine>>()
+    files.push(sig_lines_of("a b c d e f g h".split(" ")))
+    files.push(sig_lines_of("a b c d e f z h".split(" ")))
+    let occs = Vec.new<DupOcc>()
+    occs.push(occ_at(0, 0))
+    occs.push(occ_at(1, 0))
+    assert extend_match_len(files, occs, 6) == 6
+
+    let matching = Vec.new<Vec<SigLine>>()
+    matching.push(sig_lines_of("a b c d e f g h".split(" ")))
+    matching.push(sig_lines_of("a b c d e f g z".split(" ")))
+    assert extend_match_len(matching, occs, 6) == 7
+}
