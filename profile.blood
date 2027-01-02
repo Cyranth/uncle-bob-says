@@ -9,7 +9,7 @@ pub struct LanguageProfile {
     declaration_prefixes: Vec<str>,
     /// Type token matched after ":" ("bool" or "boolean"); "" for JavaScript, whose parameters have no type annotations, turns off boolean flag checks.
     boolean_type: str,
-    /// Suffix patterns used to recognise test files for this language so fixtures are not scanned as production code.
+    /// Suffix patterns used both to recognise test files (so fixtures are not scanned as production code) and to derive expected unit test locations.
     test_suffixes: Vec<str>,
     /// Directory names used to recognise test trees for this language (for example "__tests__").
     test_dir_names: Vec<str>,
@@ -155,12 +155,12 @@ pub fn path_matches_extensions(path: str, profile: LanguageProfile) -> bool {
     false
 }
 
-/// Excludes Git data (.git), downloaded npm packages (node_modules), and Blood build/store output (.blood) so only authored source is scanned.
-pub fn is_skipped_dir(name: str) -> bool {
+/// Git data, downloaded npm packages, and Blood build/store output are never traversed, so files there cannot count as tests.
+pub fn is_generated_dir(name: str) -> bool {
     if name == ".git" { return true }
     if name == "node_modules" { return true }
     if name == ".blood" { return true }
-    is_test_dir_name(name)
+    false
 }
 
 /// Test directory names come from language profiles so adding a language does not require a core change here.

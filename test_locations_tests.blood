@@ -1,0 +1,52 @@
+namespace uncle_bob_says
+
+fn contains_path(paths: Vec<str>, needle: str) -> bool {
+    for i in 0..paths.len() {
+        if paths[i] == needle { return true }
+    }
+    false
+}
+
+test "expected_test_paths derives blood sibling suffix" {
+    let paths = expected_test_paths("checks.blood", blood_profile())
+    assert paths.len() == 1
+    assert paths[0] == "checks_tests.blood"
+}
+
+test "expected_test_paths derives js test and spec siblings" {
+    let paths = expected_test_paths("src/app.js", javascript_profile())
+    assert contains_path(paths, "src/app.test.js")
+    assert contains_path(paths, "src/app.test.jsx")
+    assert contains_path(paths, "src/app.spec.js")
+    assert contains_path(paths, "src/app.spec.jsx")
+}
+
+test "expected_test_paths derives js __tests__ candidates" {
+    let paths = expected_test_paths("src/app.jsx", javascript_profile())
+    assert contains_path(paths, "src/__tests__/app.js")
+    assert contains_path(paths, "src/__tests__/app.jsx")
+    assert contains_path(paths, "src/__tests__/app.test.js")
+    assert contains_path(paths, "src/__tests__/app.spec.jsx")
+}
+
+test "expected_test_paths derives ts and tsx candidates" {
+    let paths = expected_test_paths("src/Widget.tsx", typescript_profile())
+    assert contains_path(paths, "src/Widget.test.ts")
+    assert contains_path(paths, "src/Widget.spec.tsx")
+    assert contains_path(paths, "src/__tests__/Widget.ts")
+    assert contains_path(paths, "src/__tests__/Widget.test.tsx")
+}
+
+test "expected_test_paths keeps absolute and dot-relative parents" {
+    let abs = expected_test_paths("/solo.blood", blood_profile())
+    assert abs[0] == "/solo_tests.blood"
+    let dot = expected_test_paths("./checks.blood", blood_profile())
+    assert dot[0] == "./checks_tests.blood"
+}
+
+test "source_stem strips only the profile extension from the file name" {
+    let js = javascript_profile()
+    let ts = typescript_profile()
+    assert source_stem("./src/app.test.js", js.extensions) == "app.test"
+    assert source_stem("/proj/Widget.tsx", ts.extensions) == "Widget"
+}

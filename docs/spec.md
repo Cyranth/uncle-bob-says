@@ -1,7 +1,7 @@
 # Uncle Bob Says — v0 Specification
 
 Status: v0 in progress. The language-agnostic scanner, three language profiles,
-and the first four checks are implemented; scoring, trend reporting, and the
+and the first six checks are implemented; scoring, trend reporting, and the
 remaining checks below are still planned.
 
 ## Purpose
@@ -39,7 +39,7 @@ Each violation cites the principle it is associated with and a location.
 | Comment ratio | Planned | Clean Code | Comment lines relative to code lines |
 | TODO age | Planned | Clean Code | TODO/FIXME/HACK markers attributed to commit date/age |
 | Naming smells | Planned | Clean Code | Cryptic names, inconsistent casing, misleading abbreviations per profile |
-| Missing unit tests | Planned | Clean Code | Source files/modules with no corresponding unit tests |
+| Missing unit tests | Implemented | Clean Code | Source file with a function declaration and no corresponding unit test file |
 | Missing documentation | Planned | Clean Code | Public functionality lacking documentation that explains why, a constraint, or non-obvious behaviour (not a name restatement) |
 
 ## Thresholds decision
@@ -57,6 +57,43 @@ findings. Blood: `*_tests.blood`. JS/TS: `.test.js`, `.test.jsx`, `.test.ts`,
 `.test.tsx`, `.spec.js`, `.spec.jsx`, `.spec.ts`, `.spec.tsx`, and files inside
 `__tests__` directories. Generated/vendored directories (`.git`, `node_modules`,
 `.blood`) are also skipped.
+
+## Missing unit tests (implemented)
+
+Each non-test source file in Blood, JS/JSX, or TS/TSX that contains at least one
+function declaration and has no corresponding unit test file produces one
+`[warning] Clean Code` violation at line 1 (a whole-file concern), with a
+message naming the expected test location(s). The check reuses the profile's
+function-declaration heuristics; it does not parse the language.
+
+Correspondence is derived from the declarative profile data (`extensions`,
+`test_suffixes`, `test_dir_names`) in `profile.blood`, with `<stem>` being the
+source file's name without its extension:
+
+- **Blood:** sibling `<stem>_tests.blood` (for example `checks.blood` →
+  `checks_tests.blood`).
+- **JavaScript:** sibling `<stem>.test.js`, `<stem>.test.jsx`, `<stem>.spec.js`,
+  or `<stem>.spec.jsx`; or `<stem>.js`, `<stem>.jsx` (also `.test`/`.spec`
+  variants) inside a sibling `__tests__` directory.
+- **TypeScript:** the JavaScript pattern with `.ts`/`.tsx`.
+
+Files with no function declarations (package manifests such as `package.blood`,
+type-only files, re-export barrels) are exempt: there is no behaviour to
+unit-test, so flagging them is noise. A matching test must be a sibling or in a
+sibling `__tests__` directory; a wrong stem (`checks2_tests.blood` for
+`checks.blood`), a matching name in an unrelated directory (such as a separate
+`tests/` tree), or a test inside `.git`, `node_modules`, or `.blood` does not
+count. Test files themselves are never flagged and their contents are never
+checked by other checks, but a directory walk records their presence, including
+descending into `__tests__`. A single-file scan checks the filesystem for the
+expected sibling locations. Violation order is sorted by source path so it does
+not depend on filesystem walk order.
+
+Limits: this is a naming-convention **presence** check only. Presence does not
+prove that the test exercises the source or provides useful coverage. Tests in a
+separate `tests/` tree are not recognised until configuration (issue #10) can
+declare them; the same configuration work is where alternative test layouts can
+be expressed.
 
 ## Output
 
@@ -86,11 +123,11 @@ findings. Blood: `*_tests.blood`. JS/TS: `.test.js`, `.test.jsx`, `.test.ts`,
    local report file; plain text vs JSON).
 3. Configuration file format and precedence for issue #10 (defaults, project
    overrides, per-language overrides).
-4. Concrete numbers for the remaining planned checks: maximum fan-out /
-   imports per module, acceptable comment ratio, TODO age thresholds for
+4. Concrete numbers and rules for the remaining planned checks: maximum fan-out
+   / imports per module, acceptable comment ratio, TODO age thresholds for
    warning vs error, naming patterns allowed per language profile, what counts
-   as a corresponding unit test or useful documentation (not a name
-   restatement), and minimum token-window
-   length for duplication.
+   as useful documentation (not a name restatement) and meaningful test
+   coverage beyond naming presence, and minimum token-window length for
+   duplication.
 5. Whether test files should be scanned with looser thresholds instead of being
    excluded entirely (and which checks would apply).

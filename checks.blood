@@ -12,14 +12,20 @@ pub fn check_source(path: str, text: str, profile: LanguageProfile) -> Vec<Viola
         text: text.clone(),
         profile: profile.clone(),
     }
-    check_source_file(source)
-}
-
-pub fn check_source_file(source: SourceFile) -> Vec<Violation> {
     let out = Vec.new<Violation>()
     append_module_size_violation(source, mut out)
     append_function_violations(source, mut out)
     out
+}
+
+pub fn check_source_with_tests(source: SourceFile, present_tests: Vec<str>) -> Vec<Violation> {
+    let out = check_source(source.path, source.text, source.profile)
+    append_missing_unit_test_violation(source, present_tests, mut out)
+    out
+}
+
+pub fn check_source_file(source: SourceFile) -> Vec<Violation> {
+    check_source(source.path, source.text, source.profile)
 }
 
 /// A module-size problem concerns the whole file and has no single offending line, so it is reported at line 1 (the first 1-based line number).

@@ -1,0 +1,31 @@
+namespace uncle_bob_says
+
+/// Presence by naming convention only: a matching file name does not prove the test exercises the source.
+pub fn append_missing_unit_test_violation(source: SourceFile, present_tests: Vec<str>, mut out: Vec<Violation>) {
+    if scan_functions(source.text, source.profile).len() == 0 { return }
+    if has_corresponding_test(source.path, source.profile, present_tests) { return }
+    let reason = Reason {
+        principle: "Clean Code",
+        message: missing_unit_test_message(source.path, source.profile),
+    }
+    out.push(make_warning(source.path, 1, reason))
+}
+
+pub fn has_corresponding_test(path: str, profile: LanguageProfile, present_tests: Vec<str>) -> bool {
+    let expected = expected_test_paths(path, profile)
+    for i in 0..expected.len() {
+        if present_tests.contains(expected[i].clone()) {
+            return true
+        }
+    }
+    false
+}
+
+/// Line 1 is used because a missing test concerns the whole file rather than one offending line.
+pub fn missing_unit_test_message(path: str, profile: LanguageProfile) -> str {
+    let msg = "no corresponding unit test for "
+    msg.push(path)
+    msg.push("; expected ")
+    msg.push(std.text.join(expected_test_paths(path, profile), ", "))
+    msg
+}

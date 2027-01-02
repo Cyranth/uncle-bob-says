@@ -6,10 +6,10 @@ JavaScript, and TypeScript (including `.jsx` and `.tsx`) with text/token
 heuristics and declarative per-language profiles, flags suspects, and returns an
 exit code for CI. Findings are suspects; a human makes the final semantic call.
 
-## Status: scanner core and first four checks
+## Status: scanner core and first six checks
 
-The Blood package, language-agnostic scanner, per-language profiles, four
-checks, and unit test suites are implemented. Score trends across commits and
+The Blood package, language-agnostic scanner, per-language profiles, six checks,
+and unit test suites are implemented. Score trends across commits and
 configuration files are not implemented yet (see [docs/spec.md](docs/spec.md)
 and [AGENTS.md](AGENTS.md) for design and review rules).
 
@@ -50,12 +50,13 @@ path/to/file.blood:12 [warning] Clean Code: function 'many' takes 5 parameters (
 
 Exit status is `0` when no violations are found and `1` when any violation is
 found, so it can gate CI. The scan recurses through `.blood`, `.js`, `.jsx`,
-`.ts`, and `.tsx` files, skipping `.git`, `node_modules`, `.blood`, and
-`__tests__` directories. Test files are excluded because they intentionally
+`.ts`, and `.tsx` files, skipping `.git`, `node_modules`, and `.blood`
+completely. Test files are excluded from checks because they intentionally
 contain bad fixtures or framework-owned tests: Blood `*_tests.blood`; JS/TS
 `.test.*` and `.spec.*` (`.js`, `.jsx`, `.ts`, `.tsx`); and files inside
-`__tests__` directories. Scanning test files with looser thresholds is a later
-decision (see `docs/spec.md` open questions).
+`__tests__` directories. Their names are still recorded (including inside
+`__tests__`) to resolve corresponding unit tests. Scanning test files with
+looser thresholds is a later decision (see `docs/spec.md` open questions).
 
 ## Implemented checks
 
@@ -69,6 +70,7 @@ Thresholds are Uncle Bob / Clean Code defaults defined as named constants in
 | Deep nesting | Clean Code | Brace/block depth over 3 inside a function |
 | Too many arguments | Clean Code | More than 3 parameters |
 | Flag arguments | Clean Code | Any boolean-typed parameter (`bool` / `boolean`) |
+| Missing unit tests | Clean Code | Source file with a function declaration and no corresponding test file (by sibling naming convention) |
 
 Language syntax (comment prefix, function-declaration starters and prefixes,
 boolean type token) is declarative in `profile.blood`. Adding a language means
@@ -77,8 +79,8 @@ adding a profile; adding a check means adding a rule, not rewriting the scanner.
 ## Planned checks
 
 Further checks in `docs/spec.md` (duplication, fan-out, comment ratio, TODO age,
-naming smells, missing tests, missing documentation) and a per-commit score
-trend remain planned.
+naming smells, missing documentation) and a per-commit score trend remain
+planned.
 
 ## Contributing
 

@@ -46,15 +46,17 @@ test "builtin_profiles lists all supported languages" {
     assert builtin_profiles().len() == 3
 }
 
-test "is_skipped_dir skips generated and vcs directories" {
-    assert is_skipped_dir(".git") == true
-    assert is_skipped_dir("node_modules") == true
-    assert is_skipped_dir(".blood") == true
-    assert is_skipped_dir("src") == false
+test "is_generated_dir identifies directories that are never traversed" {
+    assert is_generated_dir(".git") == true
+    assert is_generated_dir("node_modules") == true
+    assert is_generated_dir(".blood") == true
+    assert is_generated_dir("__tests__") == false
+    assert is_generated_dir("src") == false
 }
 
-test "is_skipped_dir skips test directories" {
-    assert is_skipped_dir("__tests__") == true
+test "is_test_dir_name recognises profile test directories" {
+    assert is_test_dir_name("__tests__") == true
+    assert is_test_dir_name("src") == false
 }
 
 test "is_test_fixture excludes blood test suites" {
