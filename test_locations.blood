@@ -1,0 +1,70 @@
+namespace uncle_bob_says
+
+pub struct SourceName {
+    parent: str,
+    stem: str,
+}
+
+/// Candidate test paths come from profile data (extensions, test_suffixes, test_dir_names) so adding a language needs no core changes.
+pub fn expected_test_paths(source: str, profile: LanguageProfile) -> Vec<str> {
+    let name = source_name_parts(source, profile)
+    let out = Vec.new<str>()
+    append_sibling_paths(name, profile.test_suffixes, mut out)
+    append_test_dir_paths(name, profile, mut out)
+    out
+}
+
+pub fn source_name_parts(path: str, profile: LanguageProfile) -> SourceName {
+    SourceName {
+        parent: source_parent(path),
+        stem: source_stem(path, profile.extensions),
+    }
+}
+
+/// Uses the file name as the stem base so a path prefix like "./" is not repeated when joining parent and candidate.
+pub fn source_stem(path: str, extensions: Vec<str>) -> str {
+    let name = source_file_name(path)
+    let ext = matching_extension(name, extensions)
+    name[0..name.len() - ext.len()].clone()
+}
+
+pub fn source_file_name(path: str) -> str {
+    match std.path.file_name_view(path) {
+        .Some(name) => name.to_owned(),
+        .None => path.clone(),
+    }
+}
+
+pub fn matching_extension(path: str, extensions: Vec<str>) -> str {
+    for i in 0..extensions.len() {
+        if path.ends_with(extensions[i]) {
+            return extensions[i].clone()
+        }
+    }
+    ""
+}
+
+/// parent_view yields "" for a bare file name, so sibling paths do not gain a leading slash.
+pub fn source_parent(path: str) -> str {
+    match std.path.parent_view(path) {
+        .Some(dir) => dir.to_owned(),
+        .None => "",
+    }
+}
+
+pub fn append_sibling_paths(name: SourceName, suffixes: Vec<str>, mut out: Vec<str>) {
+    for i in 0..suffixes.len() {
+        let candidate = name.stem.clone()
+        candidate.push(suffixes[i])
+        out.push(std.path.join(name.parent, candidate))
+    }
+}
+
+/// Inside a sibling test directory, both the plain module name ("app.js") and test-suffixed names ("app.test.js") count.
+pub fn append_test_dir_paths(name: SourceName, profile: LanguageProfile, mut out: Vec<str>) {
+    for i in 0..profile.test_dir_names.len() {
+        let dir = std.path.join(name.parent, profile.test_dir_names[i])
+        append_sibling_paths(SourceName { parent: dir.clone(), stem: name.stem.clone() }, profile.extensions, mut out)
+        append_sibling_paths(SourceName { parent: dir, stem: name.stem.clone() }, profile.test_suffixes, mut out)
+    }
+}

@@ -11,7 +11,7 @@ Bob), report scores across commits, and return an exit code for CI. The tool
 flags suspects; a human makes the final semantic call.
 
 The Blood package builds, tests, and scans Blood, JavaScript, and TypeScript
-for the first four Clean Code / SOLID checks. Score trends and the remaining
+for the first six Clean Code / SOLID checks. Score trends and the remaining
 checks in `docs/spec.md` are not implemented yet.
 
 ## Code rules (SOLID, DRY, Clean Code)

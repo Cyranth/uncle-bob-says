@@ -1,0 +1,129 @@
+namespace uncle_bob_says
+
+fn blood_function() -> str {
+    "fn ok() {\n  let x = 1\n}\n"
+}
+
+fn js_function() -> str {
+    "function ok() { return 1; }\n"
+}
+
+fn make_source(path: str, text: str, profile: LanguageProfile) -> SourceFile {
+    SourceFile {
+        path: path.clone(),
+        text: text.clone(),
+        profile: profile.clone(),
+    }
+}
+
+test "append_missing_unit_test_violation flags blood source without sibling test" {
+    let out = Vec.new<Violation>()
+    append_missing_unit_test_violation(
+        make_source("src/checks.blood", blood_function(), blood_profile()),
+        Vec.new<str>(),
+        mut out,
+    )
+    assert out.len() == 1
+    assert out[0].line == 1
+    assert out[0].severity == "warning"
+    assert out[0].principle == "Clean Code"
+    assert out[0].file == "src/checks.blood"
+    assert out[0].message.contains("src/checks_tests.blood")
+}
+
+test "append_missing_unit_test_violation stays quiet with blood sibling test" {
+    let present = Vec.new<str>()
+    present.push("src/checks_tests.blood")
+    let out = Vec.new<Violation>()
+    append_missing_unit_test_violation(
+        make_source("src/checks.blood", blood_function(), blood_profile()),
+        present,
+        mut out,
+    )
+    assert out.len() == 0
+}
+
+test "has_corresponding_test accepts js test and spec siblings" {
+    let js = javascript_profile()
+    let dot_test = Vec.new<str>()
+    dot_test.push("src/app.test.js")
+    assert has_corresponding_test("src/app.js", js, dot_test)
+    let jsx_spec = Vec.new<str>()
+    jsx_spec.push("src/app.spec.jsx")
+    assert has_corresponding_test("src/app.js", js, jsx_spec)
+}
+
+test "has_corresponding_test accepts js __tests__ sibling" {
+    let js = javascript_profile()
+    let plain = Vec.new<str>()
+    plain.push("src/__tests__/app.js")
+    assert has_corresponding_test("src/app.jsx", js, plain)
+    let suffixed = Vec.new<str>()
+    suffixed.push("src/__tests__/app.test.jsx")
+    assert has_corresponding_test("src/app.js", js, suffixed)
+}
+
+test "has_corresponding_test accepts ts and tsx conventions" {
+    let ts = typescript_profile()
+    let spec = Vec.new<str>()
+    spec.push("src/Widget.spec.tsx")
+    assert has_corresponding_test("src/Widget.tsx", ts, spec)
+    let dir_test = Vec.new<str>()
+    dir_test.push("src/__tests__/Widget.ts")
+    assert has_corresponding_test("src/Widget.ts", ts, dir_test)
+}
+
+test "has_corresponding_test rejects wrong-stem test" {
+    let present = Vec.new<str>()
+    present.push("checks2_tests.blood")
+    assert has_corresponding_test("checks.blood", blood_profile(), present) == false
+}
+
+test "has_corresponding_test rejects matching test in unrelated directory" {
+    let present = Vec.new<str>()
+    present.push("src/tests/app.test.js")
+    assert has_corresponding_test("src/app.js", javascript_profile(), present) == false
+    let other = Vec.new<str>()
+    other.push("tests/app.js")
+    assert has_corresponding_test("src/app.js", javascript_profile(), other) == false
+}
+
+test "append_missing_unit_test_violation exempts files without functions" {
+    let out = Vec.new<Violation>()
+    let manifest = "Package {\n    name: \"demo\"\n}\n"
+    append_missing_unit_test_violation(
+        make_source("package.blood", manifest, blood_profile()),
+        Vec.new<str>(),
+        mut out,
+    )
+    let barrel = "export { a } from \"./a\"\nexport { b } from \"./b\"\n"
+    append_missing_unit_test_violation(
+        make_source("index.js", barrel, javascript_profile()),
+        Vec.new<str>(),
+        mut out,
+    )
+    let types = "export interface Shape { width: number }\n"
+    append_missing_unit_test_violation(
+        make_source("types.ts", types, typescript_profile()),
+        Vec.new<str>(),
+        mut out,
+    )
+    assert out.len() == 0
+}
+
+test "missing_unit_test_message names the expected test locations" {
+    let msg = missing_unit_test_message("app.js", javascript_profile())
+    assert msg.contains("app.test.js")
+    assert msg.contains("app.spec.jsx")
+    assert msg.contains("__tests__/app.js")
+}
+
+test "check_source_with_tests adds the missing unit test check to content checks" {
+    let out = check_source_with_tests(
+        make_source("ok.js", js_function(), javascript_profile()),
+        Vec.new<str>(),
+    )
+    assert out.len() == 1
+    assert out[0].principle == "Clean Code"
+    assert out[0].message.contains("ok.test.js")
+}

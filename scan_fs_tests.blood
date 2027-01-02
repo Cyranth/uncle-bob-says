@@ -1,20 +1,31 @@
 namespace uncle_bob_says
 
+fn bad_js_params() -> str {
+    "function many(a, b, c, d) { return a; }\n"
+}
+
+fn clean_blood_fn() -> str {
+    "fn ok() {\n  let x = 1\n}\n"
+}
+
 test "scan_path walks subdirectories and skips ignored folders" {
     provide { std.sys.MemFs } {
         std.sys.Fs.make_dir_all("/proj/src")?
         std.sys.Fs.make_dir_all("/proj/.git")?
         std.sys.Fs.make_dir_all("/proj/node_modules")?
         std.sys.Fs.make_dir_all("/proj/src/__tests__")?
-        std.sys.write_text("/proj/src/ok.blood", "fn ok() {\n  let x = 1\n}\n")?
+        std.sys.write_text("/proj/src/ok.blood", clean_blood_fn())?
         std.sys.write_text("/proj/src/flag.blood", "fn bad(a: bool) {\n  a\n}\n")?
-        std.sys.write_text("/proj/src/many.js", "function many(a, b, c, d) { return a; }\n")?
+        std.sys.write_text("/proj/src/many.js", bad_js_params())?
+        std.sys.write_text("/proj/src/ok_tests.blood", "")?
+        std.sys.write_text("/proj/src/flag_tests.blood", "")?
+        std.sys.write_text("/proj/src/many.test.js", "")?
         std.sys.write_text("/proj/src/checks_tests.blood", "fn bad(a: bool) {\n  a\n}\n")?
-        std.sys.write_text("/proj/src/app.test.ts", "function many(a, b, c, d) { return a; }\n")?
-        std.sys.write_text("/proj/src/widget.spec.jsx", "function many(a, b, c, d) { return a; }\n")?
-        std.sys.write_text("/proj/src/__tests__/App.tsx", "function many(a, b, c, d) { return a; }\n")?
+        std.sys.write_text("/proj/src/app.test.ts", bad_js_params())?
+        std.sys.write_text("/proj/src/widget.spec.jsx", bad_js_params())?
+        std.sys.write_text("/proj/src/__tests__/App.tsx", bad_js_params())?
         std.sys.write_text("/proj/.git/hooks.blood", "fn bad(a: bool) {\n  a\n}\n")?
-        std.sys.write_text("/proj/node_modules/dep.js", "function many(a, b, c, d) { return a; }\n")?
+        std.sys.write_text("/proj/node_modules/dep.js", bad_js_params())?
         let vs = scan_path("/proj")?
         assert vs.len() == 2
     }
@@ -23,8 +34,10 @@ test "scan_path walks subdirectories and skips ignored folders" {
 test "scan_path scans jsx and tsx source files" {
     provide { std.sys.MemFs } {
         std.sys.Fs.make_dir_all("/proj/src")?
-        std.sys.write_text("/proj/src/Button.jsx", "function many(a, b, c, d) { return a; }\n")?
+        std.sys.write_text("/proj/src/Button.jsx", bad_js_params())?
         std.sys.write_text("/proj/src/Widget.tsx", "function many(a: number, b: number, c: number, d: number) { return a; }\n")?
+        std.sys.write_text("/proj/src/Button.test.js", "")?
+        std.sys.write_text("/proj/src/Widget.test.ts", "")?
         let vs = scan_path("/proj")?
         assert vs.len() == 2
     }
@@ -33,6 +46,7 @@ test "scan_path scans jsx and tsx source files" {
 test "scan_path accepts a single file" {
     provide { std.sys.MemFs } {
         std.sys.write_text("/solo.blood", "fn bad(a: bool) {\n  a\n}\n")?
+        std.sys.write_text("/solo_tests.blood", "")?
         let vs = scan_path("/solo.blood")?
         assert vs.len() == 1
         assert vs[0].file == "/solo.blood"
@@ -55,5 +69,170 @@ test "read_source_text returns None for invalid utf8" {
             .Some(_) => { assert false }
             .None => { assert true }
         }
+    }
+}
+
+test "scan_path flags blood source without sibling test and names expected test" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj/src")?
+        std.sys.write_text("/proj/src/checks.blood", clean_blood_fn())?
+        let vs = scan_path("/proj")?
+        assert vs.len() == 1
+        assert vs[0].line == 1
+        assert vs[0].severity == "warning"
+        assert vs[0].principle == "Clean Code"
+        assert vs[0].file == "/proj/src/checks.blood"
+        assert vs[0].message.contains("/proj/src/checks_tests.blood")
+    }
+}
+
+test "scan_path stays quiet when blood sibling test exists" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj/src")?
+        std.sys.write_text("/proj/src/checks.blood", clean_blood_fn())?
+        std.sys.write_text("/proj/src/checks_tests.blood", "fn bad(a: bool) {\n  a\n}\n")?
+        let vs = scan_path("/proj")?
+        assert vs.len() == 0
+    }
+}
+
+test "scan_path accepts js test and spec siblings" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj/dot")?
+        std.sys.Fs.make_dir_all("/proj/spec")?
+        std.sys.write_text("/proj/dot/app.js", "function ok() { return 1; }\n")?
+        std.sys.write_text("/proj/dot/app.test.js", bad_js_params())?
+        std.sys.write_text("/proj/spec/app.jsx", "function ok() { return 1; }\n")?
+        std.sys.write_text("/proj/spec/app.spec.jsx", bad_js_params())?
+        let vs = scan_path("/proj")?
+        assert vs.len() == 0
+    }
+}
+
+test "scan_path accepts js __tests__ sibling without scanning its contents" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj/src/__tests__")?
+        std.sys.write_text("/proj/src/app.js", "function ok() { return 1; }\n")?
+        std.sys.write_text("/proj/src/__tests__/app.js", bad_js_params())?
+        std.sys.write_text("/proj/src/__tests__/app.test.js", bad_js_params())?
+        let vs = scan_path("/proj")?
+        assert vs.len() == 0
+    }
+}
+
+test "scan_path covers ts and tsx sources" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj/ts/__tests__")?
+        std.sys.Fs.make_dir_all("/proj/tsx")?
+        std.sys.write_text("/proj/ts/Widget.ts", "function ok(): number { return 1; }\n")?
+        std.sys.write_text("/proj/ts/__tests__/Widget.ts", "function many(a: number, b: number, c: number, d: number) { return a; }\n")?
+        std.sys.write_text("/proj/tsx/Widget.tsx", "function ok(): number { return 1; }\n")?
+        std.sys.write_text("/proj/tsx/Widget.spec.tsx", "function many(a: number, b: number, c: number, d: number) { return a; }\n")?
+        let vs = scan_path("/proj")?
+        assert vs.len() == 0
+    }
+}
+
+test "scan_path flags tsx source when no corresponding test exists" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj/src")?
+        std.sys.write_text("/proj/src/Widget.tsx", "function ok(): number { return 1; }\n")?
+        let vs = scan_path("/proj")?
+        assert vs.len() == 1
+        assert vs[0].message.contains("/proj/src/Widget.test.ts")
+        assert vs[0].message.contains("/proj/src/__tests__/Widget.tsx")
+    }
+}
+
+test "scan_path flags wrong-stem test" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj/src")?
+        std.sys.write_text("/proj/src/checks.blood", clean_blood_fn())?
+        std.sys.write_text("/proj/src/checks2_tests.blood", "")?
+        let vs = scan_path("/proj")?
+        assert vs.len() == 1
+        assert vs[0].message.contains("checks_tests.blood")
+    }
+}
+
+test "scan_path ignores matching test in unrelated directory" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj/src")?
+        std.sys.Fs.make_dir_all("/proj/tests")?
+        std.sys.write_text("/proj/src/app.js", "function ok() { return 1; }\n")?
+        std.sys.write_text("/proj/tests/app.test.js", "")?
+        let vs = scan_path("/proj")?
+        assert vs.len() == 1
+        assert vs[0].file == "/proj/src/app.js"
+    }
+}
+
+test "scan_path exempts files without function declarations" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj/src")?
+        std.sys.write_text("/proj/package.blood", "Package {\n    name: \"demo\"\n}\n")?
+        std.sys.write_text("/proj/src/index.js", "export { a } from \"./a\"\nexport { b } from \"./b\"\n")?
+        std.sys.write_text("/proj/src/types.ts", "export interface Shape { width: number }\n")?
+        let vs = scan_path("/proj")?
+        assert vs.len() == 0
+    }
+}
+
+test "scan_path checks the filesystem for a single source file's test" {
+    provide { std.sys.MemFs } {
+        std.sys.write_text("/solo.blood", clean_blood_fn())?
+        let missing = scan_path("/solo.blood")?
+        assert missing.len() == 1
+        assert missing[0].file == "/solo.blood"
+        assert missing[0].message.contains("/solo_tests.blood")
+        std.sys.write_text("/solo_tests.blood", "")?
+        let covered = scan_path("/solo.blood")?
+        assert covered.len() == 0
+        let test_file = scan_path("/solo_tests.blood")?
+        assert test_file.len() == 0
+    }
+}
+
+test "scan_path resolves relative single-file paths" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("src/__tests__")?
+        std.sys.write_text("src/app.js", "function ok() { return 1; }\n")?
+        std.sys.write_text("src/__tests__/app.js", "")?
+        let covered = scan_path("src/app.js")?
+        assert covered.len() == 0
+        let dot_covered = scan_path("./src/app.js")?
+        assert dot_covered.len() == 0
+        std.sys.write_text("src/checks.blood", clean_blood_fn())?
+        let missing = scan_path("src/checks.blood")?
+        assert missing.len() == 1
+        assert missing[0].message.contains("src/checks_tests.blood")
+    }
+}
+
+test "scan_path ignores tests inside skipped directories" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj/src")?
+        std.sys.Fs.make_dir_all("/proj/.git")?
+        std.sys.Fs.make_dir_all("/proj/node_modules")?
+        std.sys.Fs.make_dir_all("/proj/.blood")?
+        std.sys.write_text("/proj/src/flag.blood", clean_blood_fn())?
+        std.sys.write_text("/proj/.git/flag_tests.blood", "")?
+        std.sys.write_text("/proj/node_modules/flag_tests.blood", "")?
+        std.sys.write_text("/proj/.blood/flag_tests.blood", "")?
+        let vs = scan_path("/proj")?
+        assert vs.len() == 1
+        assert vs[0].file == "/proj/src/flag.blood"
+    }
+}
+
+test "scan_path reports violations in deterministic source order" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/proj")?
+        std.sys.write_text("/proj/z.blood", clean_blood_fn())?
+        std.sys.write_text("/proj/a.blood", clean_blood_fn())?
+        let vs = scan_path("/proj")?
+        assert vs.len() == 2
+        assert vs[0].file == "/proj/a.blood"
+        assert vs[1].file == "/proj/z.blood"
     }
 }
